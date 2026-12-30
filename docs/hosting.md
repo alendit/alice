@@ -2,7 +2,7 @@
 
 The game needs a static directory, not an upload service. The [workflow](../.github/workflows/web.yml) builds from source on Ubuntu with Emscripten 4.0.23. It checks the engine/module ABI, validates the WebAssembly and JavaScript files, and rejects unexpected files, directories and symlinks before upload. No game files or training data belong on the runner.
 
-## Private preview
+## Local preview
 
 Pushes to `main` and manual runs produce an **alice-web** artifact, retained for seven days. Pull requests build and run the same checks without publishing. To download the latest successful main build with the authenticated [GitHub CLI](https://cli.github.com/), run from the project root:
 
@@ -15,11 +15,11 @@ python3 -m http.server 8417 --bind 127.0.0.1 --directory "build/preview-$run"
 
 Open <http://127.0.0.1:8417/>. This serves only the downloaded site, only on your computer. The game files stay outside that directory. Do not serve the repository root or all of `build/`.
 
-## GitHub Pages — public release only
+## GitHub Pages
 
 **A private repository does not make a personal GitHub Pages site private.** [Private Pages access control](https://docs.github.com/en/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site) requires an organization on Enterprise Cloud. For this personal repository the workflow skips the Pages package and deployment while the repository is private, even if a variable is set.
 
-When a public release has been approved:
+The [live game](https://alendit.github.io/alice/) deploys from `main`. To set up the same workflow for a public release:
 
 1. Review the source, game-data boundaries, third-party notices and model redistribution terms. Make the repository public only when it is ready.
 2. Under **Settings → Pages**, select **GitHub Actions** as the build source. Restrict the `github-pages` deployment environment to `main`.

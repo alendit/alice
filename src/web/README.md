@@ -1,14 +1,18 @@
 # American McGee’s Alice in the browser
 
-Use current desktop Chrome with WebGPU and hardware acceleration, over HTTPS
-or localhost. For a ready-to-run build, see [private previews](../../docs/hosting.md).
+[Play online](https://alendit.github.io/alice/) in current desktop Chrome with
+WebGPU and hardware acceleration. You can also [download a local build](../../docs/hosting.md#local-preview).
 If you [build from source](#build-and-check), serve only the generated site:
 
 ```sh
 python3 -m http.server 8417 --bind 127.0.0.1 --directory build/web/site
 ```
 
-Open <http://127.0.0.1:8417/>. Use the English 2011 PC re-release of
+For the local build, open <http://127.0.0.1:8417/>.
+
+## Choose the game files
+
+Use the English 2011 PC re-release of
 *American McGee’s Alice* included with *Alice: Madness Returns*, not the sequel’s
 installation data. Choose either:
 

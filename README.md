@@ -8,15 +8,9 @@ This is an unofficial port of [Wemino’s reconstructed engine](https://github.c
 
 ## Play in the browser
 
-Use current desktop Chrome with hardware acceleration and WebGPU. To get a runnable copy without a compiler, open [WebAssembly builds](https://github.com/alendit/alice/actions/workflows/web.yml), choose a successful **main** run and download **alice-web** under **Artifacts**. Sign in with an account that can read the repository.
+**[Play in your browser →](https://alendit.github.io/alice/)**
 
-Extract the download. From the directory containing `index.html`, run:
-
-```sh
-python3 -m http.server 8417 --bind 127.0.0.1
-```
-
-Open **[127.0.0.1:8417](http://127.0.0.1:8417/)**. Don’t double-click the HTML file or serve your game installation.
+Use current desktop Chrome with hardware acceleration and WebGPU. No installation or sign-in is needed. Prefer to host it yourself? [Download a build and run it locally](docs/hosting.md#local-preview).
 
 1. Choose **Original**, **Enhanced** or **Side-by-Side**.
 2. Select your installation folder, its `base` folder, or a ZIP or 7z containing the installation. Look for six `.pk3` files and an `INT` folder. A folder starts faster and uses less memory.
