@@ -235,7 +235,7 @@ void CL_FillUIImports( void ) {
 	uii.GetHandle = re.GetHandle;
 	uii.ClearScene = re.ClearScene;
 	uii.RenderScene = re.RenderScene;
-	uii.AddRefEntityToScene = (int ( * )( refEntity_t *ent ))re.AddRefEntityToScene;
+	uii.AddRefEntityToScene = re.AddRefEntityToScene;
 	uii.AddLightToScene = re.AddLightToScene;
 	uii.Noise = re.Noise;
 	uii.Cbuf_AddText = Cbuf_AddText;

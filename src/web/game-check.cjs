@@ -40,6 +40,14 @@ async function play(browser,file) {
   const mode=()=>page.locator('canvas').getAttribute('data-mode');
   const until=m=>page.waitForFunction(m=>document.querySelector('canvas').dataset.mode===m && !document.querySelector('#game').hidden,m,{timeout:60000});
   const click=async(x,y)=>{await page.mouse.click(x,y);await wait(1300);};
+  async function ready() {
+    await page.locator('#resume').waitFor({state:'visible'});
+    assert.equal(await page.locator('#sourceName').textContent(),path.basename(file));
+    assert(await page.locator('#picker').isHidden());
+    assert(await page.locator('#graphics').isVisible());
+    assert(await page.locator('#game').isHidden());
+    assert.equal(page.workers().length,0);
+  }
   const errors=[],log=[],requests=new Set();
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());else log.push(m.text());});
@@ -61,8 +69,10 @@ async function play(browser,file) {
       navigator.getGamepads=()=>[window.pad];
     });
     const graphics=label=>page.waitForFunction(label=>document.querySelector('canvas').dataset.graphics===label,label);
+    await grant(page,file);await ready();
     await page.selectOption('#graphics','side-by-side');
-    await grant(page,file);await until('menu');await wait(500);
+    assert(!requests.has('game.js') && !requests.has('alice.wasm') && !requests.has('paks.wasm'));
+    await page.click('#resume');await until('menu');await wait(500);
     await graphics('side-by-side');
     await page.click('#options');await page.click('#full');
     await page.waitForFunction(()=>!!document.fullscreenElement);
@@ -70,6 +80,11 @@ async function play(browser,file) {
     // Use standard gamepad A at the title, then ordinary, zero-delay clicks.
     await page.evaluate(()=>window.pad.buttons[0].pressed=true);await wait(180);
     await page.evaluate(()=>window.pad.buttons[0].pressed=false);await wait(950);
+    // Draw the in-game 3D Settings preview, visit Controls, then go back.
+    // This exercises a different code path from the browser Options dialog.
+    await click(407,273);await click(513,309);
+    assert(await page.locator('#game').isVisible());
+    await click(302,626);await click(220,697);
     await click(445,58);await click(650,270);
     // Space skips both the video and the scripted intro without sending a
     // physical Escape to the browser. Hold it across the transition to play.
@@ -96,10 +111,10 @@ async function play(browser,file) {
     await press('F1');await wait(3600);await until('play');
     assert(log.some(t=>t.includes('Loading game...quicksave')));
     await page.evaluate(()=>document.exitPointerLock());await until('menu');
-    console.log(path.basename(file),'fullscreen, controller title, Village, all three graphics modes, mouse lock, audio and quicksave/load');
+    console.log(path.basename(file),'Play, fullscreen, Settings and Controls, Village, graphics switching, mouse lock, audio and quicksave/load');
     // No picker override after reload. The original slot browser shows
     // autosaves and manual saves, not the separate F4 quicksave.
-    await page.reload();await until('menu');await wait(550);
+    await page.reload();await ready();await page.click('#resume');await until('menu');await wait(550);
     await graphics('side-by-side');
     await page.click('#options');await page.selectOption('#gameGraphics','enhanced');await graphics('enhanced');
     await page.click('#back');
@@ -130,10 +145,10 @@ async function play(browser,file) {
       await press('Backquote');await until('console');
       await page.keyboard.type('quit');await press('Enter');
       await page.locator('#resume').waitFor({state:'visible'});
-      await page.reload();await until('menu');
+      await page.reload();await ready();await page.click('#resume');await until('menu');
       assert((await page.evaluate(profile)).includes('/profile/save/quicksave.sav'));
       await page.click('#options');await page.click('#switch');
-      await page.locator('#choices').waitFor({state:'visible'});
+      await page.locator('#picker').waitFor({state:'visible'});
       assert(await page.locator('#resume').isHidden());
       console.log('Quit kept the folder through reload; Change files returned to the picker.');
     }

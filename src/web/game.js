@@ -33,27 +33,25 @@ function localFile(fs,path,file,blockSize=65536) {
   }};
 }
 async function unpack(file) {
-  if (file.size>=2**31 || !/\.(zip|7z)$/i.test(file.name)) throw Error('Choose an unencrypted .zip or .7z under 2 GB or the unpacked game folder.');
+  checkZip(file);
   importScripts('paks.js'+revision);
   const w=await AlicePaks({locateFile:n=>n+revision}), group=groupFiles();
   w.FS.mkdir('/input'); localFile(w.FS,'/input/archive',file,262144);
   w.addMember=(id,path,size)=>group.add(path,{id,size});
-  const fmt=/\.zip$/i.test(file.name)?'Zip':'7z';
-  function call(method,...args) {
-    const result=w['_'+method+fmt](...args);
-    if (result<0) throw Error('Couldn’t read this archive. Choose the unpacked folder or a complete, unencrypted ZIP or 7z.');
+  function check(result) {
+    if (result<0) throw Error('Couldn’t read this archive. Choose the unpacked folder or a complete, unencrypted ZIP.');
     return result;
   }
-  call('list');
+  check(w._listZip());
   const files=group.select(), chunk=256*1024, ptr=w._malloc(chunk);
   if (!ptr) throw Error('Not enough memory. Choose the unpacked folder.');
-  // Walk solid streams in archive order. Stored entries remain File slices.
+  // Stored entries remain File slices.
   // Compressed PK3s need random access for the entire campaign, so retain
   // their still-packed bytes in worker memory only, never in site storage.
   const total=[...files.values()].reduce((s,f)=>s+f.size,0);
   let read=0,last=-1;
   for (const [name,{id,size}] of files) {
-    const offset=call('open',id,ptr);
+    const offset=check(w._openZip(id));
     if (offset) {
       if (offset+size>file.size) throw Error(missing);
       files.set(name,file.slice(offset,offset+size)); read+=size;
@@ -61,7 +59,7 @@ async function unpack(file) {
       const bytes=new Uint8Array(size);
       for (let pos=0;pos<size;pos+=chunk) {
         const n=Math.min(chunk,size-pos);
-        call('read',ptr,n); bytes.set(w.HEAPU8.subarray(ptr,ptr+n),pos); read+=n;
+        check(w._readZip(ptr,n)); bytes.set(w.HEAPU8.subarray(ptr,ptr+n),pos); read+=n;
         const percent=Math.floor(100*read/total);
         if (percent!==last) {progress(`Opening game archive… ${percent}%`);last=percent;}
       }
@@ -123,7 +121,6 @@ function syncGraphics(value=-1) {
 }
 async function boot({source,canvas,graphics:initial}) {
   const files=source instanceof Map?source:await unpack(source);
-  if (!(source instanceof Map)) postMessage({archiveReady:true});
   progress('Starting Alice…');
   const gpu=await createGPU(canvas,revision,fail);
   game=await AliceGame({gpu,locateFile:name=>name+revision,onAbort:fail,

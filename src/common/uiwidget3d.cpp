@@ -261,7 +261,7 @@ CLASS_DECLARATION( UIWidget3D, UIAlice3D, NULL ) {
 	{ &EV_UIAlice3D_SetTitleBar, &UIAlice3D::setTitleBar },
 	{ NULL, NULL }
 };
-int UIAlice3D::Draw3DModel( float *origin, int hmodel, float *offset, float *delta ) {
+void UIAlice3D::Draw3DModel( float *origin, int hmodel, float *offset, float *delta ) {
 	refEntity_t ent;
 	int         tiki;
 	vec3_t      tmp;
@@ -337,6 +337,6 @@ int UIAlice3D::Draw3DModel( float *origin, int hmodel, float *offset, float *del
 		ent.surfaces[surfnum] &= ~MDL_SURFACE_SKINOFFSET_BIT0;
 	}
 
-	return uii.AddRefEntityToScene( &ent );
+	uii.AddRefEntityToScene( &ent );
 }
 

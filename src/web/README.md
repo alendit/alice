@@ -16,14 +16,14 @@ Use the English 2011 PC re-release of
 *American McGee’s Alice* included with *Alice: Madness Returns*, not the sequel’s
 installation data. Choose either:
 
-* **Choose game folder**: select the installation, its `bin` folder, or `base`
+* **Choose game folder** (recommended): select the installation, its `bin` folder, or `base`
   (the folder containing six original `.pk3` files, `bind_pc.scr`, and `INT`).
-* **Choose ZIP or 7z file**: select a trusted, unencrypted archive containing
+* **Choose ZIP file**: select a trusted, unencrypted ZIP containing
   that installation. It can include enclosing folders. No manual extraction.
 
-Choose **Graphics** before selecting the game files, or open **Options** in
-the bottom-right corner of the title or pause menu. The browser remembers
-the choice at this address, even when it reopens the game folder automatically.
+Once the location appears, choose **Graphics** and click **Play**. Neither
+selecting files nor returning to the page starts the game. Change graphics
+later in **Options** at the bottom right of the title or pause menu.
 
 * **Original** — the game's textures and stage lighting, rendered with WebGPU.
 * **Enhanced** (default) — the browser Ultra renderer, with reconstructed
@@ -71,12 +71,12 @@ the menu. Keyboard and mouse are the primary desktop controls.
 * Open the same address (including the port) in the same Chrome profile.
   With the File System Access API, the site remembers a **read-only handle**
   to the folder or archive you selected. Quitting the game keeps the choice.
-  The game opens automatically while permission holds. If Chrome needs your
-  approval, click **Play from …** instead of selecting the folder again.
-  Choose **Allow on every visit** if offered to keep access between sessions.
-  **Change files** and **Forget location** remove the saved choice, not your
-  progress. Keep the originals in place. Browsers offering only the plain
-  file-input fallback require reselection because there is no reusable handle.
+  On your next visit you’ll see your selected location, **Graphics** and
+  **Play** instead of the file picker. If Chrome needs permission again, it
+  will ask when you click **Play**. Choose **Allow on every visit** if offered.
+  **Change files** removes the saved choice, not your progress. Keep the
+  originals in place. Browsers offering only the plain file-input fallback
+  require reselection because there is no reusable handle.
 * The separate IndexedDB `/profile` contains settings and saves, including
   thumbnails. **Load/Save** lists manual and automatic saves; the quicksave
   is separate. Clearing site data also deletes progress. Storage failures
@@ -87,8 +87,7 @@ the menu. Keyboard and mouse are the primary desktop controls.
   install, **in addition to** engine and graphics memory), not in a persistent
   asset cache. A folder avoids that decompression and memory overhead.
 * Archive support: one unambiguous installation, single volume under 2 GiB,
-  conventional ZIP (stored/Deflate, no ZIP64) or 7z Copy/LZMA/LZMA2 including
-  solid streams, no extra filters. For unsupported archives choose the extracted
+  conventional ZIP (stored/Deflate, no ZIP64). For other formats, choose the extracted
   folder. See `files.js` for exact paths and safety limits.
 
 ## Build and check
@@ -96,11 +95,8 @@ the menu. Keyboard and mouse are the primary desktop controls.
 Run from the repository root with CMake 3.22+, Node.js and the
 [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html).
 Install and activate **4.0.23** in the SDK directory and source `emsdk_env.sh`
-in your shell. CI uses the same SDK version. The first CMake configure fetches
-the SHA-256-pinned 7-Zip 26.06 release; only public-domain C reader/decoder
-files by Igor Pavlov are linked into `paks.wasm`. For an offline build, pass
-`-DFETCHCONTENT_SOURCE_DIR_SEVENZIP=/path/to/unpacked/source` to CMake.
-That directory should contain `C/`. No third-party runtime fetches are needed.
+in your shell. CI uses the same SDK version. The optional ZIP loader reuses
+the engine’s PK3 reader. No third-party runtime fetches are needed.
 
 ```sh
 emcmake cmake -S src/web -B build/web -DCMAKE_BUILD_TYPE=Release
@@ -115,17 +111,18 @@ profile, not your personal saves. Supply one or more paths:
 
 ```sh
 node src/web/game-check.cjs /path/to/base
-node src/web/game-check.cjs /path/to/your.zip /path/to/your.7z
+node src/web/game-check.cjs /path/to/your.zip
 ```
 
 The module check validates the ABI, not gameplay. `site-check.cjs` checks
 that the upload directory contains exactly the expected runtime files,
 license and page. `game-check.cjs` serves those files at a project subpath
 with only allowlisted GETs, supplies a real local handle and uses a simulated
-standard gamepad at the title. It starts a game, skips both the video and the
+standard gamepad at the title. It verifies the Play step, visits the game’s
+Settings and Controls menus, starts a game, skips both the video and the
 scripted intro with Space in fullscreen, checks graphics switching, pointer
-lock, audio, movement and quicksave/quickload, then refreshes without a picker
-and loads an autosave through the original UI.
+lock, audio, movement and quicksave/quickload, then refreshes without a picker,
+clicks Play again and loads an autosave through the original UI.
 With a folder it also switches to two other campaign maps in the same worker.
 It does not certify every level, a physical controller, or a full playthrough.
 
@@ -167,12 +164,21 @@ magnification. **Enhanced** (`r_webUltra 1`, `0` for Original, `2` for Side-by-S
   The current level's additional textures have a 256 MiB GPU residency budget,
   not an upfront reservation, download or disk cache. Inactive textures can
   be evicted. If all slots are in use the remaining draws keep native textures.
+* **Material filtering.** Both texture slots use the original alpha coverage
+  and anisotropic mip sampling. Directional filtering reduces isolated specks
+  without sharpening distant mips. The game’s separate grain layer is filtered
+  in its own coordinates. Normal perturbations fade as the pixel footprint grows.
+  During movement the renderer reprojects only unlit, static world paint at
+  display resolution. The 4×4 cubic footprint must match material and depth;
+  actors, animated surfaces, cutouts, glow and UI never enter that history.
+  Its two buffers use 16 bytes per display pixel (about 14 MiB at 720p).
 * **Hybrid ray lighting.** `scene.c` takes the engine's loaded world, authored
   lights, materials and poses. `rays.cpp` builds a static triangle tree and
   a second tree of visible moving objects. World visibility and animation use
   the existing raster stages. `lighting.wgsl` traces shadows and a secondary
   diffuse or glossy ray, reprojects previous samples, and integrates local
-  scattering. `resolve.wgsl` combines lighting with the original baked fill
+  scattering. `resolve.wgsl` denoises the ray grid separately from the texture
+  color, then combines lighting with the original baked fill
   and detail stages, exposure, highlight roll-off and saturation. Glow is
   applied before the HUD. A moving spark follows its original sprite, while
   the extra motes require a positive static light inside actual lamp glass.

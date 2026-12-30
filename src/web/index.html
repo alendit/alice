@@ -55,8 +55,17 @@
     .credits a:hover {color:#ebc88d}
     #status:not(:empty) {margin:1.25rem auto 0;color:#ffcbab;max-width:34rem}
     #status.busy {color:#ebc88d;font-variant-numeric:tabular-nums}
-    #cancel,#resume {margin-top:1.1rem}
-    #resume {color:#ebc88d;border-color:#90764d;overflow-wrap:anywhere;max-width:100%}
+    #cancel {margin-top:1.1rem}
+    .location {display:flex;align-items:center;gap:1rem;margin:1rem auto 1.5rem;
+      text-align:left;padding:.95rem 1.15rem;border:1px solid #495055;border-radius:10px;background:#121a20e6}
+    .location div {min-width:0;overflow-wrap:anywhere}
+    .location svg {flex:none}
+    #sourceKind {font-size:.9rem;color:#bdc6cb}
+    #sourceName {display:block;font-weight:600;unicode-bidi:isolate}
+    #forget {flex:none;margin-left:auto;font-size:.94rem}
+    #resume {width:min(100%,16rem);font-size:1.1rem;font-weight:650;background:#ebc88d;color:#181308;border-color:#ebc88d}
+    #resume:hover {background:#ffe0ac}
+    @media (max-width:460px) {.location {flex-wrap:wrap;gap:.6rem} .location svg {display:none}}
     .graphics {display:flex;align-items:center;text-align:left;gap:1rem;margin:1.65rem auto 0;
       padding:.95rem 1.15rem;border:1px solid #b99c6b59;border-radius:10px;
       background:linear-gradient(110deg,#ac874e13,transparent 58%),#121a20e6}
@@ -117,9 +126,9 @@
   <main>
     <header>Play in browser</header>
     <h1>American McGee’s <em>Alice</em></h1>
-    <p class="intro">Use the English version of the original game included with <em>Alice: Madness Returns</em> on PC (2011), not the sequel itself.</p>
     <p id="startup">Open this page over HTTPS or localhost in desktop Chrome with JavaScript and hardware acceleration enabled.</p>
     <section id="choices" hidden>
+      <p class="intro" hidden>Use the English version of the original game included with <em>Alice: Madness Returns</em> on PC (2011), not the sequel itself.</p>
       <div class="graphics">
         <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8m-4-3v3M5 15l4-5 3 3 2-2 4 4"/><circle cx="16.5" cy="8" r="1"/></svg>
         <div>
@@ -132,23 +141,31 @@
           <option value="side-by-side" data-info="Original on the left, Enhanced on the right.">Side-by-Side</option>
         </select>
       </div>
-      <button id="resume" hidden></button>
-      <button id="forget" hidden>Forget location</button>
-      <h2>Where are your original game files?</h2>
-      <div class="options">
-        <button id="open">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 18V5a1 1 0 0 1 1-1h6l3 3h8a1 1 0 0 1 1 1v2M2 19l3-9h18l-3 9a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1Z"/></svg>
-          <strong>Choose game folder</strong>
-          <span>Choose the installation folder or the <code>base</code> folder with the six <code>.pk3</code> files.</span>
-        </button>
-        <button id="archive">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h10l5 5v15H5zM15 2v5h5M10 3h1m0 3h1m-2 3h1m0 3h1M10 15h3v3h-3z"/></svg>
-          <strong>Choose ZIP or 7z file</strong>
-          <span>Select the archive that contains the game. You don’t need to unpack it first.</span>
-        </button>
+      <div id="selected" hidden>
+        <div class="location">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+          <div><span id="sourceKind"></span><bdi id="sourceName" dir="auto"></bdi></div>
+          <button id="forget">Change files</button>
+        </div>
+        <button id="resume">Play</button>
       </div>
-      <input id="folderFiles" type="file" webkitdirectory hidden>
-      <input id="archiveFile" type="file" accept=".zip,.7z" hidden>
+      <div id="picker" hidden>
+        <h2>Where are your original game files?</h2>
+        <div class="options">
+          <button id="open">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 18V5a1 1 0 0 1 1-1h6l3 3h8a1 1 0 0 1 1 1v2M2 19l3-9h18l-3 9a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1Z"/></svg>
+            <strong>Choose game folder</strong>
+            <span>Recommended. Choose the installation folder or its <code>base</code> folder with six <code>.pk3</code> files.</span>
+          </button>
+          <button id="archive">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h10l5 5v15H5zM15 2v5h5M10 3h1m0 3h1m-2 3h1m0 3h1M10 15h3v3h-3z"/></svg>
+            <strong>Choose ZIP file</strong>
+            <span>Choose a ZIP containing the game. Compressed files take longer to open and use more memory.</span>
+          </button>
+        </div>
+        <input id="folderFiles" type="file" webkitdirectory hidden>
+        <input id="archiveFile" type="file" accept=".zip" hidden>
+      </div>
     </section>
     <p id="status" role="status" aria-live="polite"></p>
     <button id="cancel" hidden>Cancel</button>

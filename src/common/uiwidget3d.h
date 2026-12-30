@@ -62,7 +62,7 @@ typedef struct
 	int ( *TIKI_Surface_NameToNum )( int handle, const char *name );
 	void ( *ClearScene )( void );
 	void ( *RenderScene )( const refdef_t *fd );
-	int ( *AddRefEntityToScene )( refEntity_t *ent );
+	void ( *AddRefEntityToScene )( const refEntity_t *ent );
 	void ( *AddLightToScene )( const vec3_t org, float intensity, float r, float g, float b, int type );
 	qhandle_t ( *RefreshStaticShaderNoMip )( const char *name, const char *newimage );
 	float ( *Noise )( float x, float y, float z, float t );
@@ -136,7 +136,7 @@ public:
 class UIAlice3D : public UIWidget3D {
 public:
 	UIAlice3D();
-	int  Draw3DModel( float *origin, int hmodel, float *offset, float *delta );
+	void Draw3DModel( float *origin, int hmodel, float *offset, float *delta );
 	void setTitleBar( Event *ev );
 	CLASS_PROTOTYPE( UIAlice3D );
 

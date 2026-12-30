@@ -8,7 +8,7 @@ const caption=find('#status'),cancel=find('#cancel'),screenArea=find('#game');
 const keys=find('#keys'),options=find('#options'),skip=find('#skip'),hint=find('#hint'),warning=find('#warning');
 const sound=soundOutput();
 let canvas=find('canvas'), worker,selection=0,running=false,mode='',state=0,locked=false,focused=true;
-let remembered,storageWarning='';
+let selected=null,storageWarning='';
 const graphics=find('#graphics'),gameGraphics=find('#gameGraphics');
 gameGraphics.replaceChildren(...Array.from(graphics.options,o=>o.cloneNode(true)));
 // Index matches r_webUltra. Store the stable name, not a file handle or a
@@ -51,9 +51,11 @@ async function saved(handle) {
     });
   } finally {db.close();}
 }
-function offerSaved() {
-  resume.hidden=find('#forget').hidden=!remembered;
-  if (remembered) resume.textContent=`Play from ${remembered.name}`;
+function showLocation() {
+  find('#picker').hidden=find('.intro').hidden=!!selected;
+  find('#selected').hidden=!selected;
+  find('#sourceName').textContent=selected?.name||'';
+  if (selected) find('#sourceKind').textContent=selected.kind==='directory'?'Game folder':'ZIP file';
 }
 function showChoices(text='') {
   running=false;mode='';state=0;locked=false;dragging=false;
@@ -65,14 +67,19 @@ function showChoices(text='') {
   screenArea.hidden=true;screenArea.classList.remove('paired');warning.hidden=true;
   find('main').hidden=false;find('#choices').hidden=false;
   caption.className='';caption.textContent=text;cancel.hidden=true;
-  offerSaved();
+  showLocation();
 }
 async function forgetFiles() {
   const id=++selection;
-  remembered=null;storageWarning='';showChoices();folder.focus();
+  // Don't offer a fresh picker until the old grant is actually gone. A
+  // reload immediately after Change files must not bring it back.
+  find('#choices').hidden=true;
+  let message='';
   try {await saved(null);} catch {
-    if (selection===id) caption.textContent='Couldn’t remove the saved choice from browser storage.';
+    message='Couldn’t remove the saved choice from browser storage.';
   }
+  if (id!==selection) return;
+  selected=null;storageWarning='';showChoices(message);folder.focus();
 }
 find('#forget').onclick=forgetFiles;
 function cancelLoad() {selection++;showChoices();}
@@ -90,10 +97,7 @@ function updateMode(next) {
   hint.hidden=locked || (!title && mode!=='play');
   hint.textContent=title?'Press Enter or click to start':'Click to look around · WASD move · Space jump · Esc menu';
 }
-function start(source,handle) {
-  if (!handle) storageWarning='This browser only gave temporary access. Open this page directly in desktop Chrome to remember your files.';
-  resume.hidden=true;find('#choices').hidden=true;
-  caption.className='busy';cancel.hidden=false;
+function start(source) {
   caption.textContent=source instanceof Map?'Opening game files…':'Finding the game in the archive…';
   // Transferred canvases cannot be reused after a failed load or a quit.
   const next=canvas.cloneNode(false);canvas.replaceWith(next);canvas=next;
@@ -115,7 +119,6 @@ function start(source,handle) {
     if (data.paired!==undefined) screenArea.classList.toggle('paired',data.paired);
     if (data.error) return showChoices(data.error);
     if (data.quit) return data.forget?forgetFiles():cancelLoad();
-    if (data.archiveReady && handle) remember(handle,selection);
     if (data.sound) return sound.message(data,job);
     if (data.size) {canvas.dataset.width=data.size[0];canvas.dataset.height=data.size[1];}
     if (data.state!==undefined) {
@@ -150,97 +153,104 @@ async function findGame(dir,children=['base','bin','alice1']) {
     if (found) return found;
   }
 }
-// A fresh choice takes precedence over any pending restore, permission check,
-// or slow directory scan. Never disable both ways to choose a different source.
+// Selection never launches a worker. Persist the original handle (not a
+// derived base directory); plain file inputs last only until the tab closes.
 function choose() {
-  caption.className='';caption.textContent='';cancel.hidden=true;offerSaved();
+  caption.className='';caption.textContent='';cancel.hidden=true;
   return ++selection;
 }
-// Persist the exact handle selected in the picker. A derived 'base' directory
-// may not carry the same grant on a later visit. Keep the existing IDB key.
-async function remember(handle,id) {
-  if (id!==selection || remembered===handle) return;
-  remembered=handle;storageWarning='';
-  try {await saved(handle);} catch {
-    if (remembered!==handle) return;
-    storageWarning='This browser couldn’t remember your game files. Allow site storage to keep this choice.';
-    if (running) warn(storageWarning);
-  }
-}
-async function openHandle(handle,id) {
+async function selectFiles(choice,id) {
   if (id!==selection) return;
-  resume.hidden=find('#forget').hidden=true;cancel.hidden=false;
-  caption.className='busy'; caption.textContent='Checking the game files…';
-  try {
-    if (handle.kind==='file') {
-      const file=await handle.getFile();
-      if (id===selection) start(file,handle);
-      return;
+  selected=choice;storageWarning='';
+  if (choice.handle) {
+    try {await saved(choice.handle);} catch {
+      if (id!==selection) return;
+      storageWarning='Allow site storage if you want this browser to remember your game files.';
     }
-    const game=await findGame(handle);
-    if (id!==selection) return;
-    if (!game) return showChoices(missing);
-    // Commit before starting the worker, including on an immediate reload.
-    await remember(handle,id);
-    if (id===selection) start(game,handle);
-  } catch (e) {
-    if (id===selection) showChoices(e.message===missing?missing:'The selected files are no longer available. Choose your game files again.');
+  } else {
+    storageWarning='This browser only gave temporary access. You’ll need to choose your files again after reloading.';
   }
+  if (id===selection) {showChoices(storageWarning);resume.focus();}
+}
+async function readGame(handle) {
+  if (handle.kind==='file') return checkZip(await handle.getFile());
+  const game=await findGame(handle);
+  if (!game) throw Error(missing);
+  return game;
+}
+async function selectHandle(handle,id) {
+  if (id!==selection) return;
+  caption.className='busy';caption.textContent='Checking the game files…';cancel.hidden=false;
+  try {
+    await readGame(handle);
+    await selectFiles({name:handle.name,kind:handle.kind,handle},id);
+  } catch (e) {if (id===selection) showChoices(e.message);}
 }
 folder.onclick=async()=>{
   const id=choose();
   if (!window.showDirectoryPicker) return folderFiles.click();
-  try {await openHandle(await window.showDirectoryPicker({mode:'read'}),id);}
+  try {await selectHandle(await window.showDirectoryPicker({mode:'read'}),id);}
   catch (e) {if (id===selection && e.name!=='AbortError') folderFiles.click();}
 };
 archive.onclick=async()=>{
   const id=choose();
   if (!window.showOpenFilePicker) return archiveFile.click();
   try {
-    const [handle]=await window.showOpenFilePicker({multiple:false,types:[{
-      description:'Game archive',accept:{'application/zip':['.zip'],'application/x-7z-compressed':['.7z']}
-    }]});
-    await openHandle(handle,id);
+    const [handle]=await window.showOpenFilePicker({multiple:false,excludeAcceptAllOption:true,
+      types:[{description:'ZIP file',accept:{'application/zip':['.zip']}}]});
+    await selectHandle(handle,id);
   } catch (e) {if (id===selection && e.name!=='AbortError') archiveFile.click();}
 };
 folderFiles.onchange=()=>{
-  choose();
-  const group=groupFiles();
+  if (!folderFiles.files.length) return;
+  const id=choose(),group=groupFiles(),name=folderFiles.files[0].webkitRelativePath.split('/')[0];
   for (const file of folderFiles.files) group.add(file.webkitRelativePath,file);
   folderFiles.value='';
-  try {start(group.select());} catch(e) {showChoices(e.message);}
+  try {selectFiles({name,kind:'directory',source:group.select()},id);} catch(e) {showChoices(e.message);}
 };
 archiveFile.onchange=()=>{
   const [file]=archiveFile.files;
   archiveFile.value='';
-  if (file) {choose(); start(file);}
+  if (!file) return;
+  const id=choose();
+  try {selectFiles({name:file.name,kind:'file',source:checkZip(file)},id);} catch(e) {showChoices(e.message);}
 };
 
-// Never request permission without a gesture. A lapsed grant must not block
-// selecting a different file or folder, even if the user declines access.
+// Restore only the location. Don't read the disk or prompt for permission
+// until Play. A slow or blocked storage request must not lock out the picker.
 async function restore(id) {
-  let handle;
-  try {handle=await saved();} catch {
-    if (id===selection) caption.textContent='Browser storage is unavailable. You can still choose your game files below.';
-    return;
+  const fallback=setTimeout(()=>{if (id===selection) showLocation();},400);
+  try {
+    const handle=await saved();
+    if (!handle || id!==selection) return;
+    if (handle.kind==='file' && !/\.zip$/i.test(handle.name)) {
+      caption.textContent='Please unpack your previous archive and choose the game folder.';
+      return;
+    }
+    selected={name:handle.name,kind:handle.kind,handle};
+  } catch {
+    if (id===selection) caption.textContent='Browser storage is unavailable. You can still choose your game files.';
+  } finally {
+    clearTimeout(fallback);
+    if (id===selection) showLocation();
   }
-  if (!handle || id!==selection) return;
-  remembered=handle;
-  let permission;
-  try {permission=await handle.queryPermission({mode:'read'});} catch {}
-  if (id!==selection) return;
-  if (permission==='granted') return openHandle(handle,id);
-  offerSaved();
-  caption.textContent='Your game location is saved. Click Play to allow access. If offered, choose “Allow on every visit” to skip this step next time.';
 }
 resume.onclick=async()=>{
-  const handle=remembered,id=choose();
-  if (!handle) return;
-  // Call synchronously inside the click: Chrome requires user activation.
+  if (!selected || worker) return;
+  const {handle,source}=selected,id=choose();
+  find('#choices').hidden=true;cancel.hidden=false;
+  caption.className='busy';caption.textContent='Opening game files…';
   try {
-    if (await handle.requestPermission({mode:'read'})==='granted') return openHandle(handle,id);
-  } catch {}
-  if (id===selection) showChoices('Access wasn’t granted. Allow file access in your browser’s site settings, or choose other files.');
+    // Chrome requires a user gesture for expired grants. Refresh File objects
+    // here so a folder can be reused even if its contents changed since quit.
+    if (handle && await handle.requestPermission({mode:'read'})!=='granted')
+      throw Error('Access wasn’t granted. Click Play to try again, or choose Change files.');
+    if (id!==selection) return;
+    const files=handle?await readGame(handle):source;
+    if (id===selection) start(files);
+  } catch (e) {
+    if (id===selection) showChoices(e instanceof DOMException?'Can’t open these files. Choose Change files and select the game again.':e.message);
+  }
 };
 // SE_KEY / SE_CHAR / SE_MOUSE / SE_JOYSTICK_AXIS are engine events, not
 // simulated movement. Key numbers follow qcommon/keycodes.h (ASCII first).
@@ -392,6 +402,6 @@ function pollPad(job) {
 }
 if (location.protocol!=='file:') {
   find('#startup').hidden=true;
-  showChoices();
+  find('#choices').hidden=false;
   restore(selection);
 }

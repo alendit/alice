@@ -139,11 +139,27 @@ void WebMaterial(void) {
     // Use authored physical types, not light hue, map or texture names. An
     // environment-map stage is evidence of a deliberately polished surface.
     int metal=sh->surfaceFlags&(SURF_TYPE_METAL|SURF_TYPE_GRILL),env=0;
-    for (int j=0;j<sh->numUnfoggedPasses;j++) if (sh->stages[j])
-        for (int k=0;k<NUM_TEXTURE_BUNDLES;k++)
-            env|=sh->stages[j]->bundle[k].tcGen==TCGEN_ENVIRONMENT_MAPPED;
+    // Only opaque, fixed UV world paint can follow the previous camera.
+    // IDs 3..1538 fit exactly in the half-float position buffer. Keep 1 for
+    // untracked world surfaces, 2 for actors and 0 for non-receivers.
+    int stable=world && sh->sort==SS_OPAQUE && !sh->numDeforms && !cutout(sh);
+    for (int j=0;j<sh->numUnfoggedPasses;j++) if (sh->stages[j]) {
+        for (int k=0;k<NUM_TEXTURE_BUNDLES;k++) {
+            const textureBundle_t *b=sh->stages[j]->bundle+k;
+            if (!b->image[0] || b->isLightmap) continue;
+            env|=b->tcGen==TCGEN_ENVIRONMENT_MAPPED;
+            if (b->numImageAnimations>1 || b->frameFromEntity || b->tcGen!=TCGEN_TEXTURE) stable=0;
+            // Fixed transforms (especially tiled detail) don't animate UVs.
+            for (int m=0;m<b->numTexMods;m++) {
+                texMod_t type=b->texMods[m].type;
+                if (type!=TMOD_NONE && type!=TMOD_SCALE && type!=TMOD_TRANSFORM && type!=TMOD_OFFSET)
+                    stable=0;
+            }
+        }
+    }
     float r=env?.23f:metal?.41f:sh->surfaceFlags&SURF_TYPE_WOOD?.68f:world?.82f:.89f;
-    WebPaint(pane?-1:receiver?(world?1:2):0,r,metal?.68f:env?.42f:0,im->texnum);
+    int kind=stable?3+(int)im->texnum-1024:world?1:2;
+    WebPaint(pane?-1:receiver?kind:0,r,metal?.68f:env?.42f:0,im->texnum);
 }
 static void matchPane(void) {
     vec3_t lo,hi,p,mid;

@@ -12,8 +12,8 @@ This is an unofficial port of [Wemino’s reconstructed engine](https://github.c
 
 Use current desktop Chrome with hardware acceleration and WebGPU. No installation or sign-in is needed. Prefer to host it yourself? [Download a build and run it locally](docs/hosting.md#local-preview).
 
-1. Choose **Original**, **Enhanced** or **Side-by-Side**.
-2. Select your installation folder, its `base` folder, or a ZIP or 7z containing the installation. Look for six `.pk3` files and an `INT` folder. A folder starts faster and uses less memory.
+1. Select the game folder, or its `base` folder with six `.pk3` files and an `INT` folder. A ZIP containing the installation also works, but a folder opens faster and uses less memory.
+2. Choose **Original**, **Enhanced** or **Side-by-Side**, then click **Play**. Choosing files or reloading the page never starts the game.
 3. Press **Enter** at the title, choose **New Game**, then click in the world to capture the mouse.
 
 | While playing | Shortcut |
@@ -30,7 +30,7 @@ Use current desktop Chrome with hardware acceleration and WebGPU. No installatio
 
 ### What stays on your computer?
 
-The game reads your files locally. It doesn’t upload them or keep a second installation in browser storage. Chrome can remember a read-only file or folder handle; allow access on every visit if offered. Leave the originals in place. Compressed archives are unpacked into memory again on each launch.
+The game reads your files locally. It doesn’t upload them or keep a second installation in browser storage. Chrome can remember a read-only file or folder handle; allow access on every visit if offered. Leave the originals in place. On your next visit you’ll see your selection and **Play**. Use **Change files** to pick another location without losing saves. Compressed ZIP entries are unpacked into memory again on each launch.
 
 Browser saves and settings live in site storage. Return to the **same host and port in the same browser profile** to resume. Clearing site data removes those saves. The browser and native app don’t share a profile.
 
@@ -44,7 +44,7 @@ The browser renderer and native Metal Ultra renderer are different. See [how the
 
 ### WebAssembly
 
-Use an activated [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html) (tested with **4.0.23**), CMake 3.22+, Node.js and Python 3. The first configure downloads a checksum-pinned 7-Zip decoder. No game installation, model training or asset extraction is needed to build.
+Use an activated [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html) (tested with **4.0.23**), CMake 3.22+, Node.js and Python 3. No game installation, model training or asset extraction is needed to build.
 
 ```sh
 emcmake cmake -S src/web -B build/web -DCMAKE_BUILD_TYPE=Release
@@ -69,6 +69,6 @@ Choose a 7z containing `Alice1/bin/base/` or a [prepared Mac installation](docs/
 
 ## Credits and license
 
-This work builds on [Wemino/Alice1-decomp](https://github.com/Wemino/Alice1-decomp), [VorpalFix](https://github.com/Wemino/VorpalFix) and the [Quake III Arena source](https://github.com/id-Software/Quake-III-Arena). The [upstream notes](docs/windows.md) describe the reconstruction and credit its sources. Archive support uses Igor Pavlov’s public-domain [7-Zip](https://github.com/ip7z/7zip) decoder code.
+This work builds on [Wemino/Alice1-decomp](https://github.com/Wemino/Alice1-decomp), [VorpalFix](https://github.com/Wemino/VorpalFix) and the [Quake III Arena source](https://github.com/id-Software/Quake-III-Arena). The [upstream notes](docs/windows.md) describe the reconstruction and credit its sources.
 
 The source follows upstream’s [GNU GPL v2](COPYING.txt). That license does not grant rights to the original game data or trademarks. This project is not affiliated with or endorsed by the game’s creators or publisher. Please don’t attach game archives, saves, commercial artwork or model checkpoints to bug reports.

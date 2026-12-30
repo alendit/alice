@@ -93,6 +93,9 @@ fn mapLight(l:Light,strength:f32,incidence:f32)->vec3f {
   let tail=1.-saturate(strength/full);
   return source*(1.-tail*tail)*mix(1.,saturate(incidence),tail*tail);
 }
+// A dynamic light elsewhere on the map shouldn't shorten all history.
+// Set this only if this path actually has a dynamic light candidate.
+var<private> dynamicLight:bool;
 // Importance resample at the actual surface. One visibility ray, including
 // for a large overlapping set of lights, with inverse probability weighting.
 fn direct(p:vec3f,n:vec3f,view:vec3f,rough:f32,metal:f32,actor:bool)->vec3f {
@@ -130,6 +133,7 @@ fn direct(p:vec3f,n:vec3f,view:vec3f,rough:f32,metal:f32,actor:bool)->vec3f {
     let value=radiance*cosine*(1.+spec);
     let weight=peak(abs(value));
     if (weight<.002) {continue;}
+    dynamicLight=dynamicLight || dynamic;
     total+=weight;
     if (rand()*total<weight) {contribution=value/weight;targetPos=l.pos.xyz;}
   }
@@ -191,7 +195,7 @@ fn scatter(v:vec3f)->vec3f {
   let surface=textureLoad(surfaces,xy,0); let n=unit(2.*surface.rgb-1.);
   let p=v.xyz+cam.eye.xyz;
   let bias=clamp(length(v.xyz)*.00075,.10,.9);
-  let actor=v.w>1.5;
+  let actor=v.w==2.;
   var value=path(p+n*bias,n,unit(-v.xyz),surface.a,textureLoad(paint,xy,0).w,actor);
   var weight=1.;
   // Reproject only matching surfaces. Cap history on moving characters and
@@ -206,7 +210,7 @@ fn scatter(v:vec3f)->vec3f {
       let tol=max(.8,2.4*length(v.xyz)/f32(dim.y));
       if (prev.w==v.w && length(delta)<tol && abs(dot(n,delta))<.32*tol) {
         let h=textureLoad(history,old,0);
-        weight=1.+min(h.w,select(14.,4.,actor || cam.counts.z>0u));
+        weight=1.+min(h.w,select(18.,4.,actor || dynamicLight || v.w==1.));
         value=mix(h.rgb,value,1./weight);
       }
     }

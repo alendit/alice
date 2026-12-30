@@ -7,6 +7,11 @@ const gameFiles=[...required,'border1_left.tga','controls_pc.tga','highlight.tga
   'notification_dialog.tga','quitbg.tga',...Array.from({length:9},(_,i)=>`Zone${i}.tga`),
   ...['audio_video.tga','controls2.urc','credits2.urc','legalplate.tga','loadsave2.urc','quit2.urc','title.urc'].map(n=>'INT/'+n)];
 const missing='Choose the complete English installation of American McGee’s Alice, including its base folder with the six .pk3 files and the INT folder.';
+function checkZip(file) {
+  if (!/\.zip$/i.test(file.name) || !file.size || file.size>=2**31)
+    throw Error('Choose an unencrypted ZIP under 2 GB or the unpacked game folder.');
+  return file;
+}
 function groupFiles() {
   const groups=new Map(), names=new Map(gameFiles.map(n=>[n.toLowerCase(),n]));
   return {

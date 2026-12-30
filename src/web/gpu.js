@@ -21,6 +21,7 @@ async function createGPU(canvas,revision,fail) {
   let color,depth,width,height,vertices,states,uniform;
   let comparing=false,original,originalDepth,paired=false,worldDrawn=false;
   function compare(on) {
+    ultra.invalidate();
     comparing=on;
     if (!on || original?.width!==width || original?.height!==height) {
       original?.destroy();originalDepth?.destroy();original=originalDepth=null;
@@ -105,6 +106,9 @@ async function createGPU(canvas,revision,fail) {
     'dst','one-minus-dst','src-alpha-saturated'];
   const factor=v=>v<2?(v?'one':'zero'):factors[v-0x300];
   const op=v=>({0:'zero',0x1e01:'replace',0x1e02:'increment-clamp',0x1e03:'decrement-clamp',0x150a:'invert'})[v]||'keep';
+  // GL_DST_COLOR / GL_SRC_COLOR: modulate the underlying surface, not a
+  // second coat of paint. Use the same classification for blending and LOD.
+  function detail(u,k) {return !u[k+6] && u[k+2]===0x306 && u[k+3]===0x300;}
   function pipeline(u,f,k,scene) {
     const key=(scene?'u':'r')+u.subarray(k,k+15).join(':');
     let result=pipelines.get(key);
@@ -128,7 +132,7 @@ async function createGPU(canvas,revision,fail) {
       // Alice's detail stages modulate the underlying reflectance as
       // dst*src + src*dst. Carry their detail into ray lighting as well as
       // the original colour, without touching coverage, metal or normals.
-      if (!u[k+6] && u[k+2]===0x306 && u[k+3]===0x300 && writeMask===15) {
+      if (detail(u,k) && writeMask===15) {
         targets[3]={format:ultra.targets[2],writeMask:7,blend:{color:blend,alpha:{}}};
       }
     }
@@ -159,7 +163,11 @@ async function createGPU(canvas,revision,fail) {
       const k=i*32,idx=i*64+63,id=s[idx];
       if (!id) continue;
       const slot=u[k+17]===id?1:u[k+18]===id?2:0;
-      if (!slot) {s[idx]=0;continue;}
+      if (!slot) {
+        // Slot 3 marks an independently tiled detail pass with real mips.
+        s[idx]=detail(u,k) && (images.get(u[k+17])?.bits&8)?3:0;
+        continue;
+      }
       s[idx]=ultra.request(images.get(id))?-slot:slot;
     }
     queue.writeBuffer(states,0,heap,sp,count*256);

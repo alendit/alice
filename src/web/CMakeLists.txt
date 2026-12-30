@@ -51,37 +51,20 @@ target_link_options(alice PRIVATE -sMAIN_MODULE=2 -fwasm-exceptions -sSUPPORT_LO
     -sSTACK_SIZE=4MB -sINITIAL_MEMORY=192MB -sALLOW_MEMORY_GROWTH -sMODULARIZE
     -sEXPORT_NAME=AliceGame -sENVIRONMENT=worker -lidbfs.js
     --no-entry -sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8
-    # Only the port's PC binding and control definitions, no game assets.
+    # Use the PC layout that works with the original artwork, not the
+    # optional mod's five-category Settings menu. No game assets.
     "SHELL:--embed-file ${src}/../paks/pak6_fixes/default_pc.cfg@/game/base/default_pc.cfg"
-    "SHELL:--embed-file ${src}/../paks/pak7_extra/controls_pc_int.urc@/game/base/controls_pc_int.urc"
+    "SHELL:--embed-file ${src}/../paks/pak6_fixes/controls_pc_int.urc@/game/base/controls_pc_int.urc"
     $<TARGET_FILE:fgame> $<TARGET_FILE:cgame>)
 set_property(TARGET alice APPEND PROPERTY LINK_DEPENDS $<TARGET_FILE:fgame> $<TARGET_FILE:cgame>
-    ${src}/../paks/pak6_fixes/default_pc.cfg ${src}/../paks/pak7_extra/controls_pc_int.urc)
+    ${src}/../paks/pak6_fixes/default_pc.cfg ${src}/../paks/pak6_fixes/controls_pc_int.urc)
 foreach(module fgame cgame)
     add_custom_command(TARGET alice POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
         $<TARGET_FILE:${module}> "${site}/${module}.wasm" VERBATIM)
 endforeach()
 
-# Build only the public-domain C reader/decoders from Igor Pavlov's SDK.
-# Pinned build-time dependency; the browser never contacts a CDN.
-include(FetchContent)
-if(POLICY CMP0135)
-    cmake_policy(SET CMP0135 NEW)
-endif()
-FetchContent_Declare(sevenzip
-    URL https://github.com/ip7z/7zip/releases/download/26.06/7z2606-src.tar.xz
-    URL_HASH SHA256=a4e374c8f864f51df48c2cfd0e1413ec3b2ea030deae852d6a655402ebb61ac4
-    SOURCE_SUBDIR C)
-FetchContent_MakeAvailable(sevenzip)
-set(sdk ${sevenzip_SOURCE_DIR}/C)
-add_library(sevenzip_reader STATIC ${sdk}/7zArcIn.c ${sdk}/7zBuf.c ${sdk}/7zCrc.c
-    ${sdk}/7zCrcOpt.c ${sdk}/7zDec.c ${sdk}/7zStream.c ${sdk}/Bcj2.c ${sdk}/CpuArch.c
-    ${sdk}/LzmaDec.c ${sdk}/Lzma2Dec.c)
-target_compile_definitions(sevenzip_reader PRIVATE Z7_EXTRACT_ONLY Z7_NO_METHODS_FILTERS)
-target_include_directories(sevenzip_reader PUBLIC ${sdk})
-
+# Use the engine's ZIP reader for the optional outer archive.
 add_executable(paks archives.c unzip_compat.c ${src}/qcommon/unzip.c)
-target_link_libraries(paks PRIVATE sevenzip_reader)
 set_target_properties(paks PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${site}" SUFFIX ".js")
 target_link_options(paks PRIVATE -sMODULARIZE -sEXPORT_NAME=AlicePaks
     -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=320MB -sEXPORTED_FUNCTIONS=_malloc

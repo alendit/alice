@@ -20,11 +20,11 @@ async function createUltra(device,format,revision) {
   if (model.byteLength!==502112 || new Uint16Array(model).some(v=>(v&0x7c00)===0x7c00))
     throw Error('Invalid 4× model');
   const compute=(module,entryPoint,constants={})=>device.createComputePipelineAsync({layout:'auto',compute:{module,entryPoint,constants}});
-  const render=(entryPoint,target=format)=>device.createRenderPipelineAsync({layout:'auto',
-    vertex:{module:post,entryPoint:'screen'},fragment:{module:post,entryPoint,targets:[{format:target}]}});
-  const [stem,hidden,reconstruct,integrate,resolve,extract,lens]=await Promise.all([compute(sr,'stem'),
+  const render=(entryPoint,...formats)=>device.createRenderPipelineAsync({layout:'auto',
+    vertex:{module:post,entryPoint:'screen'},fragment:{module:post,entryPoint,targets:formats.map(format=>({format}))}});
+  const [stem,hidden,reconstruct,integrate,denoise,resolve,extract,lens]=await Promise.all([compute(sr,'stem'),
     Promise.all([0,1,2,3,4,5].map(layer=>compute(sr,'hidden',{layer}))),compute(sr,'reconstruct'),compute(rt,'integrate'),
-    render('resolve'),render('extract','rgba8unorm'),render('lens')]);
+    render('denoise','rgba16float'),render('resolve',format,'rg32uint'),render('extract','rgba8unorm'),render('lens',format)]);
   const add={srcFactor:'one',dstFactor:'one'};
   const motes=await device.createRenderPipelineAsync({layout:'auto',primitive:{topology:'triangle-strip'},
     vertex:{module:rt,entryPoint:'mote'},depthStencil:{format:'depth24plus-stencil8',depthWriteEnabled:false,depthCompare:'less-equal'},
@@ -43,8 +43,10 @@ async function createUltra(device,format,revision) {
     const pass=encoder.beginComputePass();pass.setPipeline(pipe);pass.setBindGroup(0,bindings(pipe,resources));
     pass.dispatchWorkgroups(Math.ceil(w/8),Math.ceil(h/8),groups);pass.end();
   }
-  function draw(encoder,pipe,view,resources) {
-    const pass=encoder.beginRenderPass({colorAttachments:[{view,loadOp:'clear',storeOp:'store'}]});
+  function draw(encoder,pipe,view,resources,extra) {
+    const colorAttachments=[{view,loadOp:'clear',storeOp:'store'}];
+    if (extra) colorAttachments.push({view:extra,loadOp:'clear',storeOp:'store'});
+    const pass=encoder.beginRenderPass({colorAttachments});
     pass.setPipeline(pipe);pass.setBindGroup(0,bindings(pipe,resources));pass.draw(3);pass.end();
   }
   // Small, fixed secondary-ray atlas. Main visibility never samples this.
@@ -152,7 +154,7 @@ async function createUltra(device,format,revision) {
     uniforms.set(new Float32Array(heap.buffer,info,8),4);counts[0]=nn;
     console.info('WebGPU scene:',nt,'world triangles,',nl,'lights,',ng,'light cells');
   }
-  let g=[],history=[],hits=[],images=[],spare,bright,air,width,height,rw,rh;
+  let g=[],history=[],hits=[],paintHistory=[],images=[],spare,bright,air,filtered,width,height,rw,rh;
   const targets=['rgba16float','rgba8unorm','rgba8unorm'];
   function resize(w,h) {
     for (const t of images) t.destroy();images=[];
@@ -167,7 +169,9 @@ async function createUltra(device,format,revision) {
     g=targets.map(f=>image(f,[w,h]));
     const pair=()=>[0,1].map(()=>image('rgba16float',[rw,rh],T.STORAGE_BINDING));
     history=pair();hits=pair();
+    paintHistory=[0,1].map(()=>image('rg32uint',[w,h]));
     air=image('rgba8unorm',[rw,rh],T.STORAGE_BINDING);
+    filtered=image('rgba16float',[rw,rh]);
     bright=image('rgba8unorm',[Math.ceil(w/4),Math.ceil(h/4)]);
     spare=device.createTexture({size:[w,h],format,usage:T.TEXTURE_BINDING|T.RENDER_ATTACHMENT|T.COPY_SRC});
   }
@@ -203,7 +207,9 @@ async function createUltra(device,format,revision) {
     const encoder=device.createCommandEncoder();
     dispatch(encoder,integrate,[{buffer:camera},...buffers.map(buffer=>({buffer})),{buffer:atlas},...g,
       history[0],hits[0],history[1],hits[1],{buffer:volumes},air],rw,rh);
-    draw(encoder,resolve,spare.createView(),[color.createView(),...g,history[1],hits[1],null,linear,air]);
+    draw(encoder,denoise,filtered,[,,g[1],,history[1],hits[1]]);
+    draw(encoder,resolve,spare.createView(),[color.createView(),...g,filtered,hits[1],null,linear,air,
+      {buffer:camera},paintHistory[0]],paintHistory[1]);
     if (uniforms[54]) {
       const pass=encoder.beginRenderPass({colorAttachments:[{view:spare.createView(),loadOp:'load',storeOp:'store'}],
         depthStencilAttachment:{view:depth.createView(),depthReadOnly:true,stencilReadOnly:true}});
@@ -211,7 +217,7 @@ async function createUltra(device,format,revision) {
       const args=[{buffer:camera}];args[15]={buffer:volumes};
       pass.setBindGroup(0,bindings(motes,args));pass.draw(4,4*uniforms[54]);pass.end();
     }
-    history.reverse();hits.reverse();
+    history.reverse();hits.reverse();paintHistory.reverse();
     refine(encoder);queue.submit([encoder.finish()]);
     const result=spare;spare=color;glow=true;return result;
   }
@@ -225,5 +231,5 @@ async function createUltra(device,format,revision) {
     const result=spare;spare=color;return result;
   }
   return {world,reset,resize,begin,accents,finish,attachments,targets,upload,drop,request,bloom,
-    get active(){return collecting;},get glow(){return glow;}};
+    invalidate(){previous=false;},get active(){return collecting;},get glow(){return glow;}};
 }
