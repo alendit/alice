@@ -33,6 +33,9 @@ void R_ToggleSmpFrame( void ) {
 	}
 
 	backEndData[tr.smpFrame]->commands.used = 0;
+#ifdef __APPLE__
+    backEndData[tr.smpFrame]->rayUsed = 0;
+#endif
 
 	r_firstSceneDrawSurf = 0;
 	r_firstSceneSpriteSurf = 0;
@@ -321,6 +324,12 @@ void RE_RenderScene( const refdef_t *fd ) {
 	VectorCopy( fd->viewaxis[0], tr.refdef.viewaxis[0] );
 	VectorCopy( fd->viewaxis[1], tr.refdef.viewaxis[1] );
 	VectorCopy( fd->viewaxis[2], tr.refdef.viewaxis[2] );
+#ifdef __APPLE__
+    if (!(fd->rdflags & RDF_NOWORLDMODEL)) {
+        extern void AliceTestCamera(vec3_t axis[3]);
+        AliceTestCamera(tr.refdef.viewaxis);
+    }
+#endif
 
 	tr.refdef.time = fd->time;
 	tr.refdef.rdflags = fd->rdflags;
@@ -411,9 +420,9 @@ void RE_RenderScene( const refdef_t *fd ) {
 	parms.fovY = tr.refdef.fov_y;
 
 	VectorCopy( fd->vieworg, parms.or.origin );
-	VectorCopy( fd->viewaxis[0], parms.or.axis[0] );
-	VectorCopy( fd->viewaxis[1], parms.or.axis[1] );
-	VectorCopy( fd->viewaxis[2], parms.or.axis[2] );
+	VectorCopy( tr.refdef.viewaxis[0], parms.or.axis[0] );
+	VectorCopy( tr.refdef.viewaxis[1], parms.or.axis[1] );
+	VectorCopy( tr.refdef.viewaxis[2], parms.or.axis[2] );
 
 	VectorCopy( fd->vieworg, parms.pvsOrigin );
 

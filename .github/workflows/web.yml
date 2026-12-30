@@ -1,0 +1,77 @@
+name: WebAssembly
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      pages: ${{ steps.pages.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the Emscripten SDK
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: emscripten-core/emsdk
+          ref: c0bb220cb6e6f4e0fabb6f6db9efd53390ef5e56 # 4.0.23
+          path: .emsdk
+          persist-credentials: false
+      - name: Compile the browser game and verify its modules
+        run: |
+          .emsdk/emsdk install 4.0.23
+          .emsdk/emsdk activate 4.0.23
+          source .emsdk/emsdk_env.sh
+          emcmake cmake -S src/web -B build/web -DCMAKE_BUILD_TYPE=Release \
+            -DALICE_SOURCE_REVISION="$GITHUB_SHA"
+          cmake --build build/web --parallel 4
+          (cd build/web && node module_check.js)
+          node src/web/site-check.cjs
+
+      - name: Save a downloadable preview
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: alice-web
+          path: build/web/site
+          retention-days: 7
+          if-no-files-found: error
+
+      # A private repository does not make a personal Pages site private.
+      # Both public visibility and a separate maintainer opt-in are required.
+      - name: Package for GitHub Pages
+        id: pages
+        if: >-
+          github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+          github.event.repository.visibility == 'public' && vars.PUBLISH_PAGES == 'true'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build/web/site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.pages == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

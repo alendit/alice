@@ -1,0 +1,1072 @@
+{
+  "centipede1": {
+    "tick": 300,
+    "eye": "1136.00 -1840.00 -349.88",
+    "grid": [320, 180],
+    "original_hits": 1492191,
+    "pose": [1136.0, -1840.0, -349.875, 0.75000006, 0.0, -4.37732162e-08, -4.37113883e-08, 3.2783543e-08, 0.0, 1.00141442, 1.0, 0.0, 1.33333349, 0.0, 0.0, -852.0, 466.500061, 1836.59827, 1840.0],
+    "baseline": {
+      "hits": 1779063,
+      "maps": 25,
+      "MiB": 90.67,
+      "normals": 169735,
+      "rms": 0.3524,
+      "sigma999": 4.875,
+      "p50_ms": 18.647,
+      "p95_ms": 22.48,
+      "peak_ms": 23.259,
+      "over33": 0,
+      "motion_mae": 0.1837,
+      "motion_raw": 8.9919,
+      "motion999": 16,
+      "materials": {
+        "textures/enlarged/dirt_wall2_9.tga": 788796,
+        "textures/enlarged/dirt_wall2_slimy.tga": 14376,
+        "textures/enlarged/drt_loose1_2.tga": 129580,
+        "textures/enlarged/ground_slimycrack1sh.tga": 157272,
+        "textures/enlarged/temple_stone1_2sh.tga": 369251,
+        "textures/wall/brk_brn01.tga": 319788
+      }
+    }
+  },
+  "centipede2": {
+    "tick": 377,
+    "eye": "-3263.77 3776.48 3158.03",
+    "grid": [320, 180],
+    "original_hits": 359104,
+    "pose": [-3263.76538, 3776.48096, 3158.02905, 0.0, 0.0, 1.0012809, 1.0, -0.75000006, 0.0, 0.0, 0.0, 0.0, 1.33333349, 0.0, 0.0, 2832.36084, -4210.70605, 3261.94214, 3263.76538],
+    "baseline": {
+      "hits": 1108233,
+      "maps": 14,
+      "MiB": 44.67,
+      "normals": 0,
+      "rms": 0.2381,
+      "sigma999": 3.25,
+      "p50_ms": 20.279,
+      "p95_ms": 22.725,
+      "peak_ms": 25.098,
+      "over33": 0,
+      "motion_mae": 0.1403,
+      "motion_raw": 4.1389,
+      "motion999": 14,
+      "materials": {
+        "textures/enlarged/dirt_wall1_4.tga": 336098,
+        "textures/enlarged/dirt_wall1_5.tga": 22016,
+        "textures/enlarged/drt_loose1_1.tga": 747246
+      }
+    }
+  },
+  "facade": {
+    "tick": 300,
+    "eye": "2239.38 1585.46 -2725.88",
+    "grid": [320, 180],
+    "original_hits": 1314073,
+    "pose": [2239.37622, 1585.4635, -2725.875, -0.75000006, 0.0, 1.19307328e-08, 1.19248806e-08, -8.94366092e-09, 0.0, -1.00049078, -1.0, 0.0, 1.33333349, 0.0, 0.0, 1679.53235, 3634.50049, 1580.24011, 1585.4635],
+    "baseline": {
+      "hits": 1370775,
+      "maps": 12,
+      "MiB": 26.01,
+      "normals": 3261,
+      "rms": 0.3433,
+      "sigma999": 3.688,
+      "p50_ms": 17.574,
+      "p95_ms": 18.484,
+      "peak_ms": 18.871,
+      "over33": 0,
+      "motion_mae": 0.2159,
+      "motion_raw": 3.1545,
+      "motion999": 21,
+      "materials": {
+        "textures/metal/gear_metal1_1sh.tga": 56702,
+        "textures/natural/rock_wall2_1.tga": 1257161,
+        "textures/queen/q_brick1_1.tga": 56912
+      }
+    }
+  },
+  "fortress1": {
+    "tick": 300,
+    "eye": "-4692.00 2244.00 634.12",
+    "grid": [320, 180],
+    "original_hits": 1338626,
+    "pose": [-4692.0, 2244.0, 634.125, 0.0, 0.0, 1.00118363, 1.0, -0.75000006, 0.0, 0.0, 0.0, 0.0, 1.33333349, 0.0, 0.0, 1683.00012, -845.500122, 4691.55029, 4692.0],
+    "baseline": {
+      "hits": 1835278,
+      "maps": 36,
+      "MiB": 59.42,
+      "normals": 0,
+      "rms": 0.2569,
+      "sigma999": 3.125,
+      "p50_ms": 19.203,
+      "p95_ms": 19.815,
+      "peak_ms": 20.072,
+      "over33": 0,
+      "motion_mae": 0.1284,
+      "motion_raw": 6.6304,
+      "motion999": 13,
+      "materials": {
+        "textures/metal/metal1_32.tga": 649532,
+        "textures/metal/metal3_25.tga": 465619,
+        "textures/natural/cave_02.tga": 31033,
+        "textures/wall/brk_out6.tga": 176856,
+        "textures/wall/swrl_brick1_1.tga": 512238
+      }
+    }
+  },
+  "fortress2": {
+    "tick": 300,
+    "eye": "-1238.88 4128.00 78.98",
+    "grid": [440, 248],
+    "original_hits": 1397149,
+    "pose": [-1238.875, 4128.0, 78.984375, 0.0, 0.0, 1.00207353, 1.0, -0.75000006, 0.0, 0.0, 0.0, 0.0, 1.33333349, 0.0, 0.0, 3096.00024, -105.312515, 1235.43762, 1238.875],
+    "baseline": {
+      "hits": 1734824,
+      "maps": 27,
+      "MiB": 45.17,
+      "normals": 9086,
+      "rms": 0.2571,
+      "sigma999": 2.875,
+      "p50_ms": 18.606,
+      "p95_ms": 19.393,
+      "peak_ms": 19.818,
+      "over33": 0,
+      "motion_mae": 0.1293,
+      "motion_raw": 3.335,
+      "motion999": 10,
+      "materials": {
+        "textures/floor/til_chxtan02.tga": 243073,
+        "textures/metal/metal1_32.tga": 92691,
+        "textures/wall/b_wall1_1.tga": 51044,
+        "textures/wall/brk_brn01.tga": 1276405,
+        "textures/wall/brmetal1_3.tga": 15469,
+        "textures/wood/wood_beam1_2.tga": 28085,
+        "textures/wood/wood_beam1_3.tga": 28053
+      }
+    }
+  },
+  "funhouse": {
+    "tick": 655,
+    "eye": "32.60 2885.12 80.57",
+    "grid": [400, 225],
+    "original_hits": 218751,
+    "pose": [32.6031532, 2885.125, 80.5658569, 0.75000006, 0.0, -4.39094627e-08, -4.37113883e-08, 3.2783543e-08, 0.0, 1.00453138, 1.0, 0.0, 1.33333349, 0.0, 0.0, -24.4524612, -107.421158, -2904.21216, -2885.125],
+    "baseline": {
+      "hits": 1762464,
+      "maps": 32,
+      "MiB": 38.33,
+      "normals": 0,
+      "rms": 0.477,
+      "sigma999": 7.688,
+      "p50_ms": 14.052,
+      "p95_ms": 17.91,
+      "peak_ms": 18.48,
+      "over33": 0,
+      "motion_mae": 0.1096,
+      "motion_raw": 5.0839,
+      "motion999": 11,
+      "materials": {
+        "textures/ceiling/cla_grnrun.tga": 569994,
+        "textures/wall/til_tan01.tga": 973719,
+        "textures/wood/wood_beam1_3.tga": 218751
+      }
+    }
+  },
+  "garden1": {
+    "tick": 554,
+    "eye": "-1496.00 -2472.00 -342.98",
+    "grid": [320, 180],
+    "original_hits": 1183101,
+    "pose": [-1496.0, -2472.0, -342.978241, 0.0, 0.0, 1.00124454, 1.0, -0.75000006, 0.0, 0.0, 0.0, 0.0, 1.33333349, 0.0, 0.0, -1854.00012, 457.304382, 1491.85803, 1496.0],
+    "baseline": {
+      "hits": 1644708,
+      "maps": 14,
+      "MiB": 54.67,
+      "normals": 172530,
+      "rms": 0.1776,
+      "sigma999": 2.125,
+      "p50_ms": 18.842,
+      "p95_ms": 19.898,
+      "peak_ms": 20.492,
+      "over33": 0,
+      "motion_mae": 0.0938,
+      "motion_raw": 5.4584,
+      "motion999": 10,
+      "materials": {
+        "textures/enlarged/bark_01.tga": 90039,
+        "textures/enlarged/dirt_wall1_4.tga": 388142,
+        "textures/enlarged/dirt_wall1_5.tga": 129890,
+        "textures/enlarged/dirt_wall4_1.tga": 553470,
+        "textures/enlarged/dirt_wall4_2.tga": 21560,
+        "textures/enlarged/drt_loose1_1.tga": 458978
+      }
+    }
+  },
+  "garden2": {
+    "tick": 1031,
+    "eye": "993.28 -1367.90 -324.83",
+    "grid": [320, 180],
+    "original_hits": 727641,
+    "pose": [993.282776, -1367.90234, -324.831573, 0.530330122, 0.0, -0.708111644, -0.707106769, 0.530330122, 0.0, 0.708111644, 0.707106769, 0.0, 1.33333349, 0.0, 0.0, 198.672043, 433.108826, 1665.97839, 1669.60999],
+    "baseline": {
+      "hits": 1818214,
+      "maps": 12,
+      "MiB": 38.0,
+      "normals": 0,
+      "rms": 0.1932,
+      "sigma999": 2.5,
+      "p50_ms": 17.725,
+      "p95_ms": 20.101,
+      "peak_ms": 22.455,
+      "over33": 0,
+      "motion_mae": 0.0905,
+      "motion_raw": 5.4804,
+      "motion999": 11,
+      "materials": {
+        "textures/enlarged/bark_01.tga": 129113,
+        "textures/enlarged/dirt_wall1_4.tga": 207893,
+        "textures/enlarged/dirt_wall1_5.tga": 390624,
+        "textures/enlarged/drt_loose1_1.tga": 923370,
+        "textures/natural/rok_gryflr04.tga": 167214
+      }
+    }
+  },
+  "garden3": {
+    "tick": 480,
+    "eye": "-1804.24 1587.26 -140.20",
+    "grid": [320, 180],
+    "original_hits": 419739,
+    "pose": [-1804.23938, 1587.26013, -140.196442, 0.720662475, 0.0, -0.278394043, -0.276953995, 0.207715511, 0.0, 0.965879381, 0.9608832, 0.0, 1.33333349, 0.0, 0.0, 970.549072, 186.928604, -2041.40686, -2024.86292],
+    "baseline": {
+      "hits": 1391511,
+      "maps": 22,
+      "MiB": 72.0,
+      "normals": 0,
+      "rms": 0.7272,
+      "sigma999": 8.438,
+      "p50_ms": 19.622,
+      "p95_ms": 21.279,
+      "peak_ms": 22.568,
+      "over33": 0,
+      "motion_mae": 0.3063,
+      "motion_raw": 8.1642,
+      "motion999": 19,
+      "materials": {
+        "textures/enlarged/dirt_wall2_11.tga": 419739,
+        "textures/enlarged/drt_loose1_1.tga": 652687,
+        "textures/enlarged/root_02.tga": 137839,
+        "textures/enlarged/trans1_3.tga": 181246
+      }
+    }
+  },
+  "garden4": {
+    "tick": 300,
+    "eye": "939.10 1355.99 -3941.88",
+    "grid": [400, 225],
+    "original_hits": 0,
+    "pose": [939.103394, 1355.98547, -3941.875, -0.530330062, 0.0, -0.709040761, -0.707106829, 0.530330181, 0.0, -0.709040642, -0.707106709, 0.0, 1.33333349, 0.0, 0.0, -221.08522, 5255.83398, 1621.30322, 1622.8728],
+    "baseline": {
+      "hits": 2016682,
+      "maps": 27,
+      "MiB": 97.67,
+      "normals": 25772,
+      "rms": 0.2906,
+      "sigma999": 3.438,
+      "p50_ms": 19.533,
+      "p95_ms": 20.515,
+      "peak_ms": 22.544,
+      "over33": 0,
+      "motion_mae": 0.0945,
+      "motion_raw": 6.2538,
+      "motion999": 6,
+      "materials": {
+        "textures/enlarged/iceground1_1sh.tga": 207893,
+        "textures/enlarged/iceground1_1shbp01.tga": 426587,
+        "textures/natural/icewall1_3bp01.tga": 148499,
+        "textures/natural/icewall3_3.tga": 524481,
+        "textures/natural/icewall3_trans1.tga": 308239,
+        "textures/natural/icewall3_trans2.tga": 395071
+      }
+    }
+  },
+  "grounds1": {
+    "tick": 1031,
+    "eye": "-1248.00 288.00 90.12",
+    "grid": [320, 180],
+    "original_hits": 1438299,
+    "pose": [-1248.0, 288.0, 90.125, 0.0, 0.0, 1.00128067, 1.0, -0.75000006, 0.0, 0.0, 0.0, 0.0, 1.33333349, 0.0, 0.0, 216.000015, -120.166679, 1243.59448, 1248.0],
+    "baseline": {
+      "hits": 1454739,
+      "maps": 21,
+      "MiB": 49.33,
+      "normals": 18923,
+      "rms": 0.3013,
+      "sigma999": 3.0,
+      "p50_ms": 18.756,
+      "p95_ms": 19.417,
+      "peak_ms": 21.208,
+      "over33": 0,
+      "motion_mae": 0.2554,
+      "motion_raw": 7.1403,
+      "motion999": 24,
+      "materials": {
+        "textures/floor/grass02_1sh.tga": 757315,
+        "textures/floor/tile1_1.tga": 16440,
+        "textures/natural/rock_wall2_1.tga": 646193,
+        "textures/queen/q_brick1_1.tga": 34791
+      }
+    }
+  },
+  "grounds2": {
+    "tick": 430,
+    "eye": "-2019.72 -537.10 -549.88",
+    "grid": [320, 180],
+    "original_hits": 1136964,
+    "pose": [-2019.72327, -537.103027, -549.875, 0.75000006, 0.0, -4.37417249e-08, -4.37113883e-08, 3.2783543e-08, 0.0, 1.00069404, 1.0, 0.0, 1.33333349, 0.0, 0.0, 1514.7926, 733.166748, 531.473633, 537.102966],
+    "baseline": {
+      "hits": 1559779,
+      "maps": 5,
+      "MiB": 18.67,
+      "normals": 23926,
+      "rms": 0.3683,
+      "sigma999": 4.875,
+      "p50_ms": 17.962,
+      "p95_ms": 19.39,
+      "peak_ms": 21.779,
+      "over33": 0,
+      "motion_mae": 0.2622,
+      "motion_raw": 5.9473,
+      "motion999": 25,
+      "materials": {
+        "textures/natural/drt_brn01.tga": 419778,
+        "textures/natural/rock_wall2_1.tga": 779807,
+        "textures/queen/q_brick1_1.tga": 357157
+      }
+    }
+  },
+  "gvillage": {
+    "tick": 1110,
+    "eye": "-4183.98 6126.46 122.12",
+    "grid": [320, 180],
+    "original_hits": 1998084,
+    "pose": [-4183.9834, 6126.4585, 122.125, -0.75000006, 0.0, 1.19820855e-08, 1.19248806e-08, -8.94366092e-09, 0.0, -1.0047971, -1.0, 0.0, 1.33333349, 0.0, 0.0, -3137.98779, -162.833359, 6149.8335, 6126.4585],
+    "baseline": {
+      "hits": 1998084,
+      "maps": 38,
+      "MiB": 101.83,
+      "normals": 0,
+      "rms": 0.2448,
+      "sigma999": 1.938,
+      "p50_ms": 15.482,
+      "p95_ms": 16.938,
+      "peak_ms": 63.974,
+      "over33": 1,
+      "motion_mae": 0.1074,
+      "motion_raw": 6.4445,
+      "motion999": 11,
+      "materials": {
+        "textures/natural/cave_01.tga": 653095,
+        "textures/natural/cave_04.tga": 882712,
+        "textures/natural/cave_08.tga": 179111,
+        "textures/wood/wood_beam1_4.tga": 274905
+      }
+    }
+  },
+  "hatter1": {
+    "tick": 300,
+    "eye": "-2576.00 3760.00 410.12",
+    "grid": [400, 225],
+    "original_hits": 202461,
+    "pose": [-2576.0, 3760.0, 410.125, -0.75000006, 0.0, 1.19543495e-08, 1.19248806e-08, -8.94366092e-09, 0.0, -1.00247121, -1.0, 0.0, 1.33333349, 0.0, 0.0, -1932.00012, -546.833374, 3763.28442, 3760.0],
+    "baseline": {
+      "hits": 1914392,
+      "maps": 27,
+      "MiB": 26.92,
+      "normals": 0,
+      "rms": 0.481,
+      "sigma999": 6.75,
+      "p50_ms": 19.022,
+      "p95_ms": 20.065,
+      "peak_ms": 20.189,
+      "over33": 0,
+      "motion_mae": 0.1449,
+      "motion_raw": 7.8567,
+      "motion999": 9,
+      "materials": {
+        "textures/detail/gear04_2sh.tga": 64971,
+        "textures/floor/tile_sm1_1.tga": 192455,
+        "textures/metal/metal1_33.tga": 115966,
+        "textures/wall/pad_brn.tga": 1329261,
+        "textures/wood/wood_beam1_4.tga": 201313
+      }
+    }
+  },
+  "hatter2": {
+    "tick": 300,
+    "eye": "5664.00 -1158.88 82.98",
+    "grid": [440, 248],
+    "original_hits": 17223,
+    "pose": [5664.0, -1158.875, 82.984375, 0.75000006, 0.0, -4.38073542e-08, -4.37113883e-08, 3.2783543e-08, 0.0, 1.00219548, 1.0, 0.0, 1.33333349, 0.0, 0.0, -4248.00049, -110.645844, 1155.41296, 1158.87524],
+    "baseline": {
+      "hits": 770915,
+      "maps": 17,
+      "MiB": 25.58,
+      "normals": 310899,
+      "rms": 0.208,
+      "sigma999": 2.5,
+      "p50_ms": 19.1,
+      "p95_ms": 19.837,
+      "peak_ms": 20.091,
+      "over33": 0,
+      "motion_mae": 0.1091,
+      "motion_raw": 4.8638,
+      "motion999": 11,
+      "materials": {
+        "textures/detail/clockparts1_1sh.tga": 16383,
+        "textures/detail/clockparts9_1sh.tga": 204745,
+        "textures/metal/biron1_7.tga": 17223,
+        "textures/metal/gear_metal1_1sh.tga": 58171,
+        "textures/metal/metal1_33.tga": 357844,
+        "textures/wall/brmetal1_1.tga": 49780,
+        "textures/wall/brmetal1_3.tga": 66244
+      }
+    }
+  },
+  "hedge1": {
+    "tick": 300,
+    "eye": "4806.00 -152.88 2128.73",
+    "grid": [320, 180],
+    "original_hits": 605693,
+    "pose": [4806.0, -152.875, 2128.73438, 0.75000006, 0.0, -4.38153265e-08, -4.37113883e-08, 3.2783543e-08, 0.0, 1.00237787, 1.0, 0.0, 1.33333349, 0.0, 0.0, -3604.50024, -2838.31274, 147.231583, 152.875214],
+    "baseline": {
+      "hits": 1568363,
+      "maps": 17,
+      "MiB": 53.0,
+      "normals": 52524,
+      "rms": 0.3012,
+      "sigma999": 3.312,
+      "p50_ms": 19.942,
+      "p95_ms": 23.086,
+      "peak_ms": 25.773,
+      "over33": 0,
+      "motion_mae": 0.1656,
+      "motion_raw": 5.7953,
+      "motion999": 12,
+      "materials": {
+        "textures/floor/stone_grass02.tga": 605693,
+        "textures/floor/tile1_1.tga": 382191,
+        "textures/floor/tile_sm1_1.tga": 15056,
+        "textures/wall/hedgewall01_2sh.tga": 351091,
+        "textures/wall/hedgewall01_3sh.tga": 206631
+      }
+    }
+  },
+  "hedge2": {
+    "tick": 300,
+    "eye": "-672.00 -1720.00 1690.12",
+    "grid": [320, 180],
+    "original_hits": 673064,
+    "pose": [-672.0, -1720.0, 1690.125, 0.75000006, 0.0, -4.38637926e-08, -4.37113883e-08, 3.2783543e-08, 0.0, 1.00348663, 1.0, 0.0, 1.33333349, 0.0, 0.0, 504.000092, -2253.50024, 1719.98657, 1720.0],
+    "baseline": {
+      "hits": 1758576,
+      "maps": 42,
+      "MiB": 97.67,
+      "normals": 16428,
+      "rms": 0.2843,
+      "sigma999": 3.938,
+      "p50_ms": 18.857,
+      "p95_ms": 19.471,
+      "peak_ms": 19.742,
+      "over33": 0,
+      "motion_mae": 0.1445,
+      "motion_raw": 7.2392,
+      "motion999": 13,
+      "materials": {
+        "textures/floor/grass02_1sh.tga": 626386,
+        "textures/floor/tile1_1.tga": 34264,
+        "textures/wall/brick3_1sh.tga": 46678,
+        "textures/wall/hedgewall01_2sh.tga": 445094,
+        "textures/wall/hedgewall01_3sh.tga": 593896,
+        "textures/wall/hedgewall02_5sh.tga": 12258
+      }
+    }
+  },
+  "hedge3": {
+    "tick": 300,
+    "eye": "6144.00 -7296.00 322.12",
+    "grid": [320, 180],
+    "original_hits": 105563,
+    "pose": [6144.0, -7296.0, 322.125, 0.75000006, 0.0, -4.3792614e-08, -4.37113883e-08, 3.2783543e-08, 0.0, 1.00185823, 1.0, 0.0, 1.33333349, 0.0, 0.0, -4608.0, -429.500061, 7303.55273, 7296.00049],
+    "baseline": {
+      "hits": 685949,
+      "maps": 45,
+      "MiB": 93.17,
+      "normals": 507986,
+      "rms": 0.2505,
+      "sigma999": 3.125,
+      "p50_ms": 19.91,
+      "p95_ms": 20.416,
+      "peak_ms": 20.562,
+      "over33": 0,
+      "motion_mae": 0.1959,
+      "motion_raw": 5.0962,
+      "motion999": 15,
+      "materials": {
+        "textures/floor/tile1_1.tga": 83914,
+        "textures/floor/tile_sm1_1.tga": 31550,
+        "textures/wall/hedgewall01_1sh.tga": 104898,
+        "textures/wall/hedgewall01_2sh.tga": 272183,
+        "textures/wall/hedgewall02_5sh.tga": 183536
+      }
+    }
+  },
+  "jlair1": {
+    "tick": 384,
+    "eye": "-4736.00 -6656.00 -549.88",
+    "grid": [320, 180],
+    "original_hits": 768014,
+    "pose": [-4736.0, -6656.0, -549.875, 0.0, 0.0, 1.00092542, 1.0, -0.75000006, 0.0, 0.0, 0.0, 0.0, 1.33333349, 0.0, 0.0, -4992.00049, 733.166748, 4734.37988, 4736.0],
+    "baseline": {
+      "hits": 1914805,
+      "maps": 21,
+      "MiB": 40.5,
+      "normals": 0,
+      "rms": 0.1999,
+      "sigma999": 1.875,
+      "p50_ms": 17.232,
+      "p95_ms": 19.868,
+      "peak_ms": 22.315,
+      "over33": 0,
+      "motion_mae": 0.0951,
+      "motion_raw": 5.1236,
+      "motion999": 11,
+      "materials": {
+        "textures/enlarged/grnd_drt1_14.tga": 13953,
+        "textures/enlarged/rock_06.tga": 302257,
+        "textures/enlarged/rock_wall.tga": 115173,
+        "textures/natural/rok_gryflr04.tga": 959024,
+        "textures/natural/rok_lvaxl05.tga": 350584,
+        "textures/natural/rok_lvaxl02_or.tga": 170835
+      }
+    }
+  },
+  "jlair2": {
+    "tick": 1464,
+    "eye": "-976.00 416.00 154.12",
+    "grid": [640, 360],
+    "original_hits": 0,
+    "pose": [-976.0, 416.0, 154.125, 0.0, 0.0, 1.00276768, 1.0, -0.75000006, 0.0, 0.0, 0.0, 0.0, 1.33333349, 0.0, 0.0, 312.000031, -205.500031, 972.692932, 976.0],
+    "baseline": {
+      "hits": 814679,
+      "maps": 8,
+      "MiB": 9.0,
+      "normals": 0,
+      "rms": 0.6102,
+      "sigma999": 9.188,
+      "p50_ms": 17.92,
+      "p95_ms": 22.48,
+      "peak_ms": 24.349,
+      "over33": 0,
+      "motion_mae": 0.1776,
+      "motion_raw": 5.3928,
+      "motion999": 15,
+      "materials": {
+        "textures/jlair/charred_flr1_3.tga": 814679
+      }
+    }
+  },
+  "keep": {
+    "tick": 300,
+    "eye": "512.00 160.00 210.12",
+    "grid": [440, 248],
+    "original_hits": 88584,
+    "pose": [512.0, 160.0, 210.125, 0.75000006, 0.0, -4.37809433e-08, -4.37113883e-08, 3.2783543e-08, 0.0, 1.00159121, 1.0, 0.0, 1.33333349, 0.0, 0.0, -384.000031, -280.166687, -166.259354, -159.999985],
+    "baseline": {
+      "hits": 672674,
+      "maps": 23,
+      "MiB": 48.58,
+      "normals": 784324,
+      "rms": 0.3519,
+      "sigma999": 2.562,
+      "p50_ms": 18.529,
+      "p95_ms": 19.277,
+      "peak_ms": 19.766,
+      "over33": 0,
+      "motion_mae": 0.3026,
+      "motion_raw": 7.4463,
+      "motion999": 14,
+      "materials": {
+        "textures/chess/w_trim1_1.tga": 143557,
+        "textures/metal/metal1_2sh.tga": 27868,
+        "textures/natural/bone1_1.tga": 191760,
+        "textures/queen/keep_brick2_1sh.tga": 88584,
+        "textures/queen/keep_floor01.tga": 207849
+      }
+    }
+  },
+  "pandemonium": {
+    "tick": 300,
+    "eye": "-3378.00 2515.82 129.10",
+    "grid": [320, 180],
+    "original_hits": 1678654,
+    "pose": [-3378.0, 2515.81934, 129.102417, -0.75000006, 0.0, 1.19539472e-08, 1.19248806e-08, -8.94366092e-09, 0.0, -1.00243747, -1.0, 0.0, 1.33333349, 0.0, 0.0, -2533.50024, -172.136581, 2515.94434, 2515.81934],
+    "baseline": {
+      "hits": 1845611,
+      "maps": 31,
+      "MiB": 66.42,
+      "normals": 8890,
+      "rms": 0.3721,
+      "sigma999": 5.625,
+      "p50_ms": 20.71,
+      "p95_ms": 21.33,
+      "peak_ms": 21.557,
+      "over33": 0,
+      "motion_mae": 0.1921,
+      "motion_raw": 4.0219,
+      "motion999": 20,
+      "materials": {
+        "textures/ceiling/wod_grnshing01.tga": 31192,
+        "textures/metal/tin_02.tga": 60164,
+        "textures/natural/cave_01.tga": 255992,
+        "textures/natural/cave_03.tga": 12800,
+        "textures/wall/brk_gry.tga": 149782,
+        "textures/wall/rock_wall_2_1.tga": 34272,
+        "textures/wood/rwood1_15.tga": 168460,
+        "textures/wood/wood_beam1_4.tga": 1108348
+      }
+    }
+  },
+  "potears1": {
+    "tick": 300,
+    "eye": "-3664.00 2912.00 346.12",
+    "grid": [360, 203],
+    "original_hits": 973662,
+    "pose": [-3664.0, 2912.00195, 346.125, 0.0, -0.000127559237, 1.00121641, 1.0, -0.75000006, 0.0, 0.0, 0.0, 0.0, 1.33333349, 9.57857919e-05, 9.56694203e-05, 2184.00171, -461.967407, 3662.41992, 3663.9668],
+    "baseline": {
+      "hits": 1683130,
+      "maps": 27,
+      "MiB": 68.42,
+      "normals": 242142,
+      "rms": 0.1311,
+      "sigma999": 2.188,
+      "p50_ms": 17.408,
+      "p95_ms": 18.036,
+      "peak_ms": 19.495,
+      "over33": 0,
+      "motion_mae": 0.0636,
+      "motion_raw": 1.8458,
+      "motion999": 5,
+      "materials": {
+        "textures/enlarged/grnd_drt1_10.tga": 479537,
+        "textures/enlarged/limestone1_1.tga": 872172,
+        "textures/enlarged/limestone_trans1_4.tga": 229931,
+        "textures/enlarged/rock_03.tga": 91569
+      }
+    }
+  },
+  "potears2": {
+    "tick": 300,
+    "eye": "-4720.00 1792.00 314.12",
+    "grid": [400, 225],
+    "original_hits": 576482,
+    "pose": [-4720.0, 1792.0, 314.125, 0.0, 0.0, 1.00128889, 1.0, -0.75000006, 0.0, 0.0, 0.0, 0.0, 1.33333349, 0.0, 0.0, 1344.00012, -418.833374, 4720.07959, 4720.0],
+    "baseline": {
+      "hits": 1598970,
+      "maps": 30,
+      "MiB": 81.08,
+      "normals": 0,
+      "rms": 0.1239,
+      "sigma999": 0.625,
+      "p50_ms": 18.539,
+      "p95_ms": 21.878,
+      "peak_ms": 22.893,
+      "over33": 0,
+      "motion_mae": 0.0408,
+      "motion_raw": 2.1271,
+      "motion999": 3,
+      "materials": {
+        "textures/enlarged/dirt_wall2_9.tga": 18744,
+        "textures/enlarged/drt_loose1_1.tga": 122792,
+        "textures/enlarged/drt_loose_trans1_1.tga": 32480,
+        "textures/enlarged/limestone1_1.tga": 557738,
+        "textures/enlarged/limestone_trans1_4.tga": 867216
+      }
+    }
+  },
+  "potears3": {
+    "tick": 300,
+    "eye": "-832.00 -1434.88 261.71",
+    "grid": [400, 225],
+    "original_hits": 1532432,
+    "pose": [-832.0, -1434.875, 261.712433, 0.75000006, 0.0, -4.3957975e-08, -4.37113883e-08, 3.2783543e-08, 0.0, 1.00564122, 1.0, 0.0, 1.33333349, 0.0, 0.0, 624.000122, -348.949951, 1436.95251, 1434.875],
+    "baseline": {
+      "hits": 2019191,
+      "maps": 10,
+      "MiB": 39.67,
+      "normals": 0,
+      "rms": 0.2769,
+      "sigma999": 1.188,
+      "p50_ms": 17.921,
+      "p95_ms": 18.68,
+      "peak_ms": 19.274,
+      "over33": 0,
+      "motion_mae": 0.0986,
+      "motion_raw": 4.0987,
+      "motion999": 6,
+      "materials": {
+        "textures/enlarged/scary_wood1_4.tga": 1155078,
+        "textures/enlarged/tears_house2_1.tga": 486759,
+        "textures/enlarged/vines_sideways1_3.tga": 231224,
+        "textures/wood/wood_beam1_3.tga": 137304
+      }
+    }
+  },
+  "qlair": {
+    "tick": 300,
+    "eye": "0.62 -1674.88 135.30",
+    "grid": [400, 225],
+    "original_hits": 335335,
+    "pose": [0.623864651, -1674.875, 135.301437, 0.75000006, 0.0, -4.37901022e-08, -4.37113883e-08, 3.2783543e-08, 0.0, 1.00180078, 1.0, 0.0, 1.33333349, 0.0, 0.0, -0.467843622, -180.401932, 1671.88574, 1674.875],
+    "baseline": {
+      "hits": 1037511,
+      "maps": 12,
+      "MiB": 19.92,
+      "normals": 671135,
+      "rms": 0.2757,
+      "sigma999": 2.938,
+      "p50_ms": 18.294,
+      "p95_ms": 19.242,
+      "peak_ms": 19.654,
+      "over33": 0,
+      "motion_mae": 0.1056,
+      "motion_raw": 3.4197,
+      "motion999": 7,
+      "materials": {
+        "textures/chess_red/bw_carpet1_1sh.tga": 178972,
+        "textures/floor/tile1_1.tga": 56570,
+        "textures/metal/gear_metal1_1sh.tga": 65320,
+        "textures/metal/metal1_2sh.tga": 111119,
+        "textures/natural/bone1_1.tga": 37853,
+        "textures/natural/bone_test.tga": 40497,
+        "textures/queen/keep_brick2_1sh.tga": 335335,
+        "textures/queen/keep_floor01.tga": 203376
+      }
+    }
+  },
+  "rchess1": {
+    "tick": 300,
+    "eye": "-2240.00 1026.88 142.48",
+    "grid": [560, 315],
+    "original_hits": 1630975,
+    "pose": [-2240.0, 1026.875, 142.484375, -0.75000006, 0.0, 1.19852901e-08, 1.19248806e-08, -8.94366092e-09, 0.0, -1.0050658, -1.0, 0.0, 1.33333349, 0.0, 0.0, -1680.00012, -189.979187, 1026.06177, 1026.875],
+    "baseline": {
+      "hits": 1994510,
+      "maps": 57,
+      "MiB": 90.83,
+      "normals": 0,
+      "rms": 0.1864,
+      "sigma999": 1.75,
+      "p50_ms": 18.59,
+      "p95_ms": 19.668,
+      "peak_ms": 20.036,
+      "over33": 0,
+      "motion_mae": 0.0586,
+      "motion_raw": 2.8089,
+      "motion999": 5,
+      "materials": {
+        "textures/chess_red/bw_brick3_4.tga": 1617481,
+        "textures/chess_red/bw_rock_wall1_2.tga": 13494,
+        "textures/chess_red/bw_shortpost1_3.tga": 192700,
+        "textures/chess_red/checkerbrd_sm1_1.tga": 157302
+      }
+    }
+  },
+  "skool1": {
+    "tick": 300,
+    "eye": "-1888.00 3590.88 -625.02",
+    "grid": [480, 270],
+    "original_hits": 89415,
+    "pose": [-1888.0, 3590.875, -625.015625, -0.75000006, 0.0, 1.19672015e-08, 1.19248806e-08, -8.94366092e-09, 0.0, -1.00354898, -1.0, 0.0, 1.33333349, 0.0, 0.0, -1416.00012, 833.354248, 3597.60815, 3590.875],
+    "baseline": {
+      "hits": 1832495,
+      "maps": 33,
+      "MiB": 39.0,
+      "normals": 0,
+      "rms": 0.1774,
+      "sigma999": 1.188,
+      "p50_ms": 19.684,
+      "p95_ms": 20.785,
+      "peak_ms": 20.998,
+      "over33": 0,
+      "motion_mae": 0.0833,
+      "motion_raw": 3.3967,
+      "motion999": 7,
+      "materials": {
+        "textures/wall/brk_brn01.tga": 12907,
+        "textures/wall/wall_trim1_1.tga": 126912,
+        "textures/wood/bwood_trim2_3.tga": 328362,
+        "textures/wood/rwood1_17.tga": 34660,
+        "textures/wood/rwood1_18.tga": 597801,
+        "textures/wood/rwood4_3.tga": 468860,
+        "textures/wood/rwood_trim1_4.tga": 182674,
+        "textures/wood/wood_beam1_4.tga": 22054,
+        "textures/wood/wood_stairs1_2.tga": 18936,
+        "textures/wood/woodfloor01sh.tga": 19794,
+        "textures/wood/woodroof1sh.tga": 10688
+      }
+    }
+  },
+  "skool2": {
+    "tick": 300,
+    "eye": "-64.00 -3542.88 54.98",
+    "grid": [480, 270],
+    "original_hits": 517436,
+    "pose": [-63.9999962, -3542.875, 54.984375, 0.75000006, 0.0, -4.38379679e-08, -4.37113883e-08, 3.2783543e-08, 0.0, 1.00289583, 1.0, 0.0, 1.33333349, 0.0, 0.0, 48.0001183, -73.3125076, 3547.12573, 3542.875],
+    "baseline": {
+      "hits": 1115958,
+      "maps": 31,
+      "MiB": 39.25,
+      "normals": 179679,
+      "rms": 0.216,
+      "sigma999": 1.312,
+      "p50_ms": 18.628,
+      "p95_ms": 19.331,
+      "peak_ms": 20.162,
+      "over33": 0,
+      "motion_mae": 0.1168,
+      "motion_raw": 4.4545,
+      "motion999": 11,
+      "materials": {
+        "textures/floor/carpet1_2.tga": 235508,
+        "textures/floor/carpet_trim.tga": 43687,
+        "textures/floor/wood_tile_flr2_1.tga": 152927,
+        "textures/wood/bwood_trim2_3.tga": 279974,
+        "textures/wood/rwood1_17.tga": 44588,
+        "textures/wood/rwood1_18.tga": 22080,
+        "textures/wood/rwood4_1.tga": 226403,
+        "textures/wood/rwood4_3.tga": 24054,
+        "textures/wood/wood_beam1_4.tga": 84413
+      }
+    }
+  },
+  "tower1": {
+    "tick": 300,
+    "eye": "157.12 1344.00 1874.48",
+    "grid": [320, 180],
+    "original_hits": 1025691,
+    "pose": [157.125, 1344.0, 1874.48438, 0.0, 0.0, 1.00184143, 1.0, -0.75000006, 0.0, 0.0, 0.0, 0.0, 1.33333349, 0.0, 0.0, 1008.00006, -2499.31274, -163.419861, -157.125],
+    "baseline": {
+      "hits": 1439940,
+      "maps": 12,
+      "MiB": 27.33,
+      "normals": 365385,
+      "rms": 0.2345,
+      "sigma999": 2.75,
+      "p50_ms": 20.35,
+      "p95_ms": 24.248,
+      "peak_ms": 24.374,
+      "over33": 0,
+      "motion_mae": 0.2448,
+      "motion_raw": 3.8614,
+      "motion999": 18,
+      "materials": {
+        "textures/metal/biron1_8.tga": 41989,
+        "textures/metal/brn_plrs03.tga": 130574,
+        "textures/wall/swrl_brick1_1.tga": 853128,
+        "textures/wood/gry_wood1_5.tga": 257985,
+        "textures/wood/rwood1_14.tga": 143697
+      }
+    }
+  },
+  "tower2": {
+    "tick": 300,
+    "eye": "1776.00 2490.88 725.48",
+    "grid": [320, 180],
+    "original_hits": 683015,
+    "pose": [1776.0, 2490.875, 725.484375, -0.75000006, 0.0, 1.19469146e-08, 1.19248806e-08, -8.94366092e-09, 0.0, -1.00184774, -1.0, 0.0, 1.33333349, 0.0, 0.0, 1332.00012, -967.312622, 2489.47192, 2490.875],
+    "baseline": {
+      "hits": 1384266,
+      "maps": 19,
+      "MiB": 40.0,
+      "normals": 488935,
+      "rms": 0.2334,
+      "sigma999": 2.25,
+      "p50_ms": 19.377,
+      "p95_ms": 20.104,
+      "peak_ms": 21.268,
+      "over33": 0,
+      "motion_mae": 0.2022,
+      "motion_raw": 4.2645,
+      "motion999": 16,
+      "materials": {
+        "textures/detail/towerlid01_1sh.tga": 58754,
+        "textures/floor/tower2floor1_1.tga": 531566,
+        "textures/metal/metal1_2sh.tga": 18080,
+        "textures/wall/brick3_1sh.tga": 65572,
+        "textures/wall/brick3_3sh.tga": 528953,
+        "textures/wall/swrl_brick1_2.tga": 88490,
+        "textures/wood/gry_wood1_5.tga": 83478
+      }
+    }
+  },
+  "tower3": {
+    "tick": 300,
+    "eye": "1306.88 2586.88 663.36",
+    "grid": [320, 180],
+    "original_hits": 400276,
+    "pose": [1306.875, 2586.875, 663.361145, -0.530330062, 0.0, -0.708436728, -0.707106829, 0.530330181, 0.0, -0.708436608, -0.707106709, 0.0, 1.33333349, 0.0, 0.0, -678.822754, -884.481628, 2752.46948, 2753.29688],
+    "baseline": {
+      "hits": 1564372,
+      "maps": 12,
+      "MiB": 24.33,
+      "normals": 0,
+      "rms": 0.5093,
+      "sigma999": 7.812,
+      "p50_ms": 18.696,
+      "p95_ms": 19.4,
+      "peak_ms": 19.56,
+      "over33": 0,
+      "motion_mae": 0.2615,
+      "motion_raw": 3.3597,
+      "motion999": 20,
+      "materials": {
+        "textures/detail/gear06_1sh.tga": 70906,
+        "textures/floor/til_chxtan03.tga": 100733,
+        "textures/wall/brmetal1_5.tga": 984807,
+        "textures/wall/swrl_brick1_1.tga": 400268
+      }
+    }
+  },
+  "utemple": {
+    "tick": 300,
+    "eye": "-64.00 -5464.00 1301.16",
+    "grid": [320, 180],
+    "original_hits": 1734812,
+    "pose": [-64.0, -5464.0, 1301.15784, -0.737060726, 0.0, 1.19578436e-08, 1.19248806e-08, -8.78936124e-09, 0.0, -1.00276423, -1.0, 0.0, 1.35674071, 0.0, 0.0, -47.171936, -1765.33386, -5485.0083, -5464.0],
+    "baseline": {
+      "hits": 1974879,
+      "maps": 32,
+      "MiB": 68.0,
+      "normals": 0,
+      "rms": 0.2767,
+      "sigma999": 2.562,
+      "p50_ms": 18.314,
+      "p95_ms": 18.901,
+      "peak_ms": 19.136,
+      "over33": 0,
+      "motion_mae": 0.1464,
+      "motion_raw": 6.4135,
+      "motion999": 17,
+      "materials": {
+        "textures/enlarged/dirt_wall4_2.tga": 43054,
+        "textures/enlarged/mossrocks01_1sh.tga": 308306,
+        "textures/enlarged/muddy_grnd1_3.tga": 44697,
+        "textures/enlarged/muddy_grnd1_4sh.tga": 144702,
+        "textures/natural/rock_wall1_6.tga": 956443,
+        "textures/natural/stalagmite1_2.tga": 40071,
+        "textures/wall/block_09sh.tga": 132145,
+        "textures/wall/cracked_wall1_1.tga": 10597,
+        "textures/wood/plank_grundgy1sh.tga": 294864
+      }
+    }
+  },
+  "wchess1": {
+    "tick": 300,
+    "eye": "-2624.00 128.00 -37.88",
+    "grid": [360, 203],
+    "original_hits": 709909,
+    "pose": [-2624.0, 128.0, -37.875, 0.0, 0.0, 1.00225151, 1.0, -0.75000006, 0.0, 0.0, 0.0, 0.0, 1.33333349, 0.0, 0.0, 96.0000076, 50.5000076, 2623.90112, 2624.0],
+    "baseline": {
+      "hits": 1760605,
+      "maps": 47,
+      "MiB": 77.92,
+      "normals": 0,
+      "rms": 0.2442,
+      "sigma999": 2.312,
+      "p50_ms": 17.564,
+      "p95_ms": 18.653,
+      "peak_ms": 57.155,
+      "over33": 2,
+      "motion_mae": 0.0952,
+      "motion_raw": 5.5665,
+      "motion999": 8,
+      "materials": {
+        "textures/chess/bw_brick3_2.tga": 25562,
+        "textures/chess/bw_brick3_4.tga": 334768,
+        "textures/chess/bw_brick4_1.tga": 17418,
+        "textures/chess/bw_concrete_trim1_1.tga": 200799,
+        "textures/chess/bw_concrete_trim2_1.tga": 11591,
+        "textures/chess/bw_rock_wall1_1.tga": 275333,
+        "textures/chess/bw_rock_wall1_3.tga": 39546,
+        "textures/chess/bw_rock_wall1_4.tga": 16453,
+        "textures/chess/bw_rock_wall3_1.tga": 13239,
+        "textures/chess/bw_shortpost1_3.tga": 38307,
+        "textures/chess/bw_shortpost1_5.tga": 16800,
+        "textures/chess/bw_shortpost1_6.tga": 14567,
+        "textures/chess/bw_shortpost1_7.tga": 21763,
+        "textures/chess/bw_trim2_1.tga": 14697,
+        "textures/chess/checkerbrd1_1.tga": 664596,
+        "textures/chess/gray_trim1_2.tga": 15554,
+        "textures/chess/roof_tile1_1.tga": 18022,
+        "textures/chess/stair1_2.tga": 16252
+      }
+    }
+  },
+  "wchess2": {
+    "tick": 300,
+    "eye": "256.00 -4672.00 90.12",
+    "grid": [440, 248],
+    "original_hits": 1104674,
+    "pose": [256.0, -4672.0, 90.125, -0.75000006, 0.0, 1.20595818e-08, 1.19248806e-08, -8.94366092e-09, 0.0, -1.0112958, -1.0, 0.0, 1.33333349, 0.0, 0.0, 191.999969, -120.166679, -4730.80762, -4672.0],
+    "baseline": {
+      "hits": 1828602,
+      "maps": 43,
+      "MiB": 75.0,
+      "normals": 3596,
+      "rms": 0.3402,
+      "sigma999": 2.625,
+      "p50_ms": 18.559,
+      "p95_ms": 19.736,
+      "peak_ms": 20.255,
+      "over33": 0,
+      "motion_mae": 0.1506,
+      "motion_raw": 4.8185,
+      "motion999": 10,
+      "materials": {
+        "textures/chess/bw_brick3_4.tga": 1104674,
+        "textures/chess/bw_concrete_trim1_1.tga": 42700,
+        "textures/chess/bw_shortpost_base.tga": 31005,
+        "textures/chess/bw_wood01sh.tga": 168025,
+        "textures/chess/checkerbrd1_1.tga": 359739,
+        "textures/chess/gray_trim1_2.tga": 116599
+      }
+    }
+  },
+  "wforest": {
+    "tick": 300,
+    "eye": "5264.00 80.00 358.59",
+    "grid": [360, 203],
+    "original_hits": 577980,
+    "pose": [5264.0, 80.0, 358.590759, 0.75000006, 0.0, -4.37765806e-08, -4.37113883e-08, 3.2783543e-08, 0.0, 1.00149143, 1.0, 0.0, 1.33333349, 0.0, 0.0, -3948.00024, -478.121063, -86.1235657, -79.9997711],
+    "baseline": {
+      "hits": 1432630,
+      "maps": 43,
+      "MiB": 111.67,
+      "normals": 74209,
+      "rms": 0.3128,
+      "sigma999": 5.375,
+      "p50_ms": 19.01,
+      "p95_ms": 19.692,
+      "peak_ms": 19.988,
+      "over33": 0,
+      "motion_mae": 0.0728,
+      "motion_raw": 3.8116,
+      "motion999": 8,
+      "materials": {
+        "textures/enlarged/rock_06.tga": 546071,
+        "textures/natural/drt_brn01.tga": 35741,
+        "textures/natural/rok_lvaxl06.tga": 298162,
+        "textures/natural/rok_lvaxl02_or.tga": 512279,
+        "textures/wall/brick3_3sh.tga": 27156
+      }
+    }
+  }
+}

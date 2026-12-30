@@ -284,6 +284,25 @@ void SetFull2DWindow( qboolean bEnable ) {
 	Set2DWindow( x, 0, w, glConfig.vidHeight, 0, w, glConfig.vidHeight, 0, -1, 1 );
 }
 
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
+// A small language-independent busy indicator before any fonts or game
+// materials are ready. Mac builds don't need the Windows resource headers.
+void DrawInitialLoadingScreen( int frames, qboolean bFreeBuffer, int initialFadeValue ) {
+	for ( int i = 0; i < frames; ++i ) {
+		int phase = Sys_Milliseconds() / 180 % 3;
+		Set2DWindow( 0, 0, glConfig.vidWidth, glConfig.vidHeight, 0, 640, 480, 0, -1, 1 );
+		Draw_SetColor( g_color_table[0] );
+		DrawBox( 0, 0, 640, 480 );
+		for ( int j = 0; j < 3; ++j ) {
+			vec4_t tint = { 0.88f, 0.76f, 0.58f, j == phase ? 1.0f : 0.36f };
+			Draw_SetColor( tint );
+			DrawBox( 556 + j * 10, 428, 5, 5 );
+		}
+		Draw_SetColor( NULL );
+		GLimp_EndFrame();
+	}
+}
+#else
 #include "loading_image.h"
 #include "loading_en.h"
 #include "loading_fr.h"
@@ -393,7 +412,11 @@ void DrawInitialLoadingScreen( int frames, qboolean bFreeBuffer, int initialFade
 		qglFinish();
 		GLimp_EndFrame();
 		if ( i + 1 < frames ) {
-			Sleep( 16 );
+#ifdef _WIN32
+            Sleep( 16 );
+#else
+            usleep(16000);
+#endif
 		}
 	}
 
@@ -404,3 +427,4 @@ void DrawInitialLoadingScreen( int frames, qboolean bFreeBuffer, int initialFade
 		loadingImageBuffer = NULL;
 	}
 }
+#endif

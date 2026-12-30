@@ -75,7 +75,6 @@ void CMod_LoadSubmodels( gamelump_t *l ) {
 	dmodel_t	*in;
 	cmodel_t	*out;
 	int			i, j, count;
-	int			*indexes;
 
 	in = ( dmodel_t * )l->buffer;
 	if( l->length % sizeof( *in ) )
@@ -91,7 +90,7 @@ void CMod_LoadSubmodels( gamelump_t *l ) {
 		Com_Error( ERR_DROP, "MAX_SUBMODELS exceeded" );
 	}
 
-	for( i = 0; i < count; i++, in++, out++ )
+	for( i = 0; i < count; i++, in++ )
 	{
 		out = &cm.cmodels[ i ];
 
@@ -112,26 +111,11 @@ void CMod_LoadSubmodels( gamelump_t *l ) {
 
 		// make a "leaf" just to hold the model's brushes and surfaces
 		out->leaf.numLeafBrushes = LittleLong( in->numBrushes );
-		if( out->leaf.numLeafBrushes ) {
-			indexes = Hunk_Alloc( out->leaf.numLeafBrushes * 4 );
-			out->leaf.firstLeafBrush = indexes - cm.leafbrushes;
-			for( j = 0; j < out->leaf.numLeafBrushes; j++ ) {
-				indexes[ j ] = LittleLong( in->firstBrush ) + j;
-			}
-		} else {
-			out->leaf.firstLeafBrush = -1;
-		}
-
 		out->leaf.numLeafSurfaces = LittleLong( in->numSurfaces );
-		if( out->leaf.numLeafSurfaces ) {
-			indexes = Hunk_Alloc( out->leaf.numLeafSurfaces * 4 );
-			out->leaf.firstLeafSurface = indexes - cm.leafsurfaces;
-			for( j = 0; j < out->leaf.numLeafSurfaces; j++ ) {
-				indexes[ j ] = LittleLong( in->firstSurface ) + j;
-			}
-		} else {
-			out->leaf.firstLeafSurface = -1;
-		}
+		// Use the identity ranges at the ends of the two leaf arrays. Subtracting
+		// pointers to separate hunk allocations truncated the offset on 64-bit.
+		out->leaf.firstLeafBrush = cm.numLeafBrushes + BOX_BRUSHES + LittleLong( in->firstBrush );
+		out->leaf.firstLeafSurface = cm.numLeafSurfaces + LittleLong( in->firstSurface );
 	}
 }
 
@@ -340,7 +324,7 @@ void CMod_LoadPlanes( gamelump_t *l )
 CMod_LoadLeafBrushes
 =================
 */
-void CMod_LoadLeafBrushes( gamelump_t *l )
+void CMod_LoadLeafBrushes( gamelump_t *l, int numBrushes )
 {
 	int			i;
 	int			*out;
@@ -352,7 +336,8 @@ void CMod_LoadLeafBrushes( gamelump_t *l )
 		Com_Error( ERR_DROP, "CM_LoadMap: funny lump size in %s", cm.name );
 	count = l->length / sizeof( *in );
 
-	cm.leafbrushes = Hunk_Alloc( ( count + BOX_BRUSHES ) * sizeof( *cm.leafbrushes ) );
+	cm.leafbrushes = Hunk_Alloc( ( count + BOX_BRUSHES + numBrushes ) * sizeof( *cm.leafbrushes ) );
+	for( i = 0; i < numBrushes; i++ ) cm.leafbrushes[ count + BOX_BRUSHES + i ] = i;
 	cm.numLeafBrushes = count;
 
 	out = cm.leafbrushes;
@@ -382,7 +367,8 @@ void CMod_LoadLeafSurfaces( gamelump_t *l )
 		Com_Error( ERR_DROP, "CM_LoadMap: funny lump size in %s", cm.name );
 	count = l->length / sizeof( *in );
 
-	cm.leafsurfaces = Hunk_Alloc( count * sizeof( *cm.leafsurfaces ) );
+	cm.leafsurfaces = Hunk_Alloc( ( count + cm.numSurfaces ) * sizeof( *cm.leafsurfaces ) );
+	for( i = 0; i < cm.numSurfaces; i++ ) cm.leafsurfaces[ count + i ] = i;
 	cm.numLeafSurfaces = count;
 
 	out = cm.leafsurfaces;
@@ -850,7 +836,7 @@ void CM_LoadMap( const char *name, qboolean clientload, int *checksum ) {
 	CM_FreeLump( &lump );
 	CL_UpdateLoadingScreen();
 	CM_LoadLump( h, &header.lumps[ LUMP_LEAFBRUSHES ], &lump );
-	CMod_LoadLeafBrushes( &lump );
+	CMod_LoadLeafBrushes( &lump, header.lumps[ LUMP_BRUSHES ].filelen / sizeof( dbrush_t ) );
 	CM_FreeLump( &lump );
 	CL_UpdateLoadingScreen();
 	CM_LoadLump( h, &header.lumps[ LUMP_LEAFSURFACES ], &lump );

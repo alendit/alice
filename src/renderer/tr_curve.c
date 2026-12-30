@@ -262,6 +262,9 @@ static srfGridMesh_t *R_CreateSurfaceGridMesh( int width, int height, drawVert_t
 	grid->heightLodError = ri.Hunk_Alloc( height * 4 );
 	Com_Memcpy( grid->heightLodError, errorTable[1], height * 4 );
 
+#ifdef __APPLE__
+	grid->original = NULL;
+#endif
 	grid->width = width;
 	grid->height = height;
 	grid->surfaceType = SF_GRID;

@@ -1,3 +1,6 @@
+#include <algorithm>
+#include <string>
+#include <vector>
 #include "uiconsole.h"
 #include "keycodes.h"
 #include "uifloatingconsole.h"
@@ -12,8 +15,10 @@ UIConsole::UIConsole() : m_historyPosition( 0 ),
 						 m_firstLine( 0 ),
 						 m_numLines( 0 ),
 						 m_cursor( 0 ),
-						 m_completionPrefix( "" ),
+						 m_beforeCompletion( "" ),
 						 m_completionReset( true ),
+						 m_completionCursor( 0 ),
+						 m_completionIndex( -1 ),
 						 m_consolehandler( NULL ) {
 	int i;
 
@@ -77,16 +82,100 @@ void UIFloatingConsole::FrameInitialized( void ) {
 	m_childSpace->setBackgroundAlpha( 1 );
 }
 
+// Keep the original line and cursor for the entire Tab cycle. Complete one
+// token, leaving arguments to the right of it alone. Re-query the live lists
+// rather than retaining pointers across command registration or map changes.
+void UIConsole::Complete( bool reverse ) {
+	bool first = m_completionReset || m_completionIndex == -2;
+	if ( first ) {
+		m_beforeCompletion = m_editLine;
+		m_completionCursor = m_cursor;
+		m_completionIndex = -1;
+		m_completionReset = true;
+	}
+	std::string line = m_beforeCompletion.c_str();
+	size_t start = m_completionCursor, end = start;
+	while ( start && line[start-1] != ' ' ) --start;
+	while ( end < line.size() && line[end] != ' ' ) ++end;
+	std::string prefix = line.substr( start, m_completionCursor - start );
+	std::vector<std::string> args, names;
+	for ( size_t pos = 0; pos < start; ) {
+		if ( line[pos] == ' ' ) { ++pos; continue; }
+		size_t next = line.find( ' ', pos );
+		args.push_back( line.substr( pos, next - pos ) );
+		pos = next + 1;
+	}
+	bool set = false, variable = false;
+	if ( !args.empty() ) {
+		for ( auto cmd : { "set", "seta", "sets", "setu" } )
+			if ( !Q_stricmp( args[0].c_str(), cmd ) ) set = true;
+		variable = set;
+		for ( auto cmd : { "toggle", "reset", "add", "subtract", "scale" } )
+			if ( !Q_stricmp( args[0].c_str(), cmd ) ) variable = true;
+	}
+	if ( args.empty() || ( args.size() == 1 && variable ) ) {
+		if ( args.empty() ) {
+			for ( int i = 0; const char *name = uii.CompleteCommandByNumber( prefix.c_str(), i ); ++i )
+				names.emplace_back( name );
+		}
+		for ( int i = 0; const char *name = uii.CompleteVariableByNumber( prefix.c_str(), i ); ++i )
+			names.emplace_back( name );
+	} else if ( args.size() == ( set ? 2 : 1 ) ) {
+		auto suggest = [&]( const char *value ) {
+			if ( !Q_stricmpn( prefix.c_str(), value, (int)prefix.size() ) ) names.emplace_back( value );
+		};
+		if ( !Q_stricmp( args.back().c_str(), "r_ptQuality" ) ) {
+			for ( auto v : { "balanced", "native", "performance", "quality" } ) suggest( v );
+		} else if ( !Q_stricmp( args.back().c_str(), "r_ptUpscaler" ) ) {
+			for ( auto v : { "detail", "metalfx", "spatial" } ) suggest( v );
+		}
+	}
+	if ( names.empty() ) return;
+	std::sort( names.begin(), names.end(), []( const std::string &a, const std::string &b ) {
+		return Q_stricmp( a.c_str(), b.c_str() ) < 0;
+	} );
+	names.erase( std::unique( names.begin(), names.end(), []( const std::string &a, const std::string &b ) {
+		return !Q_stricmp( a.c_str(), b.c_str() );
+	} ), names.end() );
+	int count = (int)names.size();
+	if ( first && count > 1 ) {
+		std::string preview;
+		for ( int i = 0; i < count && i < 10; ++i ) preview += names[i] + "  ";
+		if ( count > 10 ) preview += "...  ";
+		AddText( ( preview + "[Tab / Shift+Tab]\n" ).c_str() );
+	}
+	std::string match = names.front();
+	if ( count == 1 ) {
+		m_completionIndex = -2; // The next Tab can suggest values.
+	} else if ( first && !reverse ) {
+		// In sorted order the first and last bound the common prefix.
+		size_t n = 0;
+		while ( n < match.size() && n < names.back().size() &&
+		        !Q_stricmpn( match.c_str()+n, names.back().c_str()+n, 1 ) ) ++n;
+		match.resize( n );
+	} else {
+		if ( m_completionIndex < 0 ) m_completionIndex = reverse ? count-1 : 0;
+		else m_completionIndex = ( m_completionIndex + ( reverse ? count-1 : 1 ) ) % count;
+		match = names[m_completionIndex];
+	}
+	bool whole = m_completionIndex != -1;
+	line.replace( start, end-start, match );
+	if ( whole && end == m_beforeCompletion.length() ) line += ' ';
+	if ( line.size() >= MAX_STRING_CHARS ) return;
+	m_editLine = line.c_str();
+	m_cursor = (int)( start + match.size() ) + ( whole ? 1 : 0 );
+	m_completionReset = false;
+}
+
 int UIConsole::KeyEvent( int key, int time ) {
 	int           len;
 	UIVertScroll *scroll;
 	UIVertScroll *scroll2;
 	UIVertScroll *scroll3;
-	const char   *completion;
 	int           page;
 	int           limit;
 
-	if ( key != K_TAB && key != K_BACKSPACE ) {
+	if ( key != K_TAB && key != K_BACKSPACE && key != K_SHIFT ) {
 		m_completionReset = true;
 	}
 
@@ -100,12 +189,9 @@ int UIConsole::KeyEvent( int key, int time ) {
 			m_editLine = str( m_editLine, 0, m_cursor - 1 ) + ( m_editLine.c_str() + m_cursor );
 			m_cursor--;
 		} else {
-			m_editLine = m_completionPrefix;
-			len = m_editLine.length();
-			m_cvarCompletionIndex = 0;
-			m_commandCompletionIndex = 0;
+			m_editLine = m_beforeCompletion;
+			m_cursor = m_completionCursor;
 			m_completionReset = true;
-			m_cursor = len;
 		}
 		break;
 
@@ -256,26 +342,7 @@ int UIConsole::KeyEvent( int key, int time ) {
 		break;
 
 	case K_TAB:
-		if ( m_completionReset ) {
-			m_completionPrefix = m_editLine;
-			m_completionReset = false;
-			m_cvarCompletionIndex = 0;
-			m_commandCompletionIndex = 0;
-		}
-
-		completion = uii.CompleteCommandByNumber( m_completionPrefix.c_str(), m_commandCompletionIndex++ );
-		if ( !completion ) {
-			completion = uii.CompleteVariableByNumber( m_completionPrefix.c_str(), m_cvarCompletionIndex++ );
-		}
-
-		if ( completion ) {
-			m_editLine = completion + str( ' ' );
-		} else {
-			m_editLine = m_completionPrefix;
-			m_completionReset = true;
-		}
-
-		m_cursor = m_editLine.length();
+		Complete( uii.IsKeyDown( K_SHIFT ) != 0 );
 		break;
 	}
 
@@ -524,28 +591,30 @@ void UIConsole::AddText( const char *text ) {
 	}
 }
 
+void UIConsole::Insert( const char *text ) {
+	if ( !*text || strlen( text ) + m_editLine.length() >= MAX_STRING_CHARS ) return;
+	m_completionReset = true;
+	m_cursor = max( 0, min( m_cursor, m_editLine.length() ) );
+	m_editLine = str( m_editLine, 0, m_cursor ) + text + ( m_editLine.c_str() + m_cursor );
+	m_cursor += (int)strlen( text );
+}
+
+#ifdef __APPLE__
+extern "C" int AliceClipboardLine( char *dest, int size );
+#endif
+
 void UIConsole::CharEvent( int ch ) {
-	char c = ch;
-
-	if ( c >= 32 && c <= 127 ) {
-		m_completionReset = true;
-		if ( m_cursor > m_editLine.length() ) {
-			m_cursor = m_editLine.length();
-		}
-
-		if ( m_cursor < 0 ) {
-			m_cursor = 0;
-		}
-
-		if ( m_cursor == m_editLine ) {
-			m_editLine += c;
-		} else if ( !m_cursor ) {
-			m_editLine = str( c ) + m_editLine;
-		} else {
-			m_editLine = str( m_editLine, 0, m_cursor ) + c + ( m_editLine.c_str() + m_cursor );
-		}
-
-		m_cursor++;
+#ifdef __APPLE__
+	if ( ch == CONSOLE_PASTE_CHAR ) {
+		char line[MAX_STRING_CHARS];
+		if ( AliceClipboardLine( line, MAX_STRING_CHARS - m_editLine.length() ) ) Insert( line );
+		else AddText( "Paste one ASCII command that fits the line (no semicolons).\n" );
+		return;
+	}
+#endif
+	if ( ch >= 32 && ch < 127 ) {
+		char text[] = { (char)ch, 0 };
+		Insert( text );
 	}
 }
 
@@ -573,13 +642,10 @@ void UIConsole::DrawBottomLine( void ) {
 
 	promptWidth = m_font->getWidth( prompt.c_str(), -1 );
 	y = (int)m_frame.size.height - m_font->getHeight();
-	if ( m_completionReset || ( m_completionPrefix.length() >= m_editLine.length() ) ) {
-		Print( m_font, 0.0, y, ( prompt + m_editLine ).c_str(), -1, 0.0, 0.0, 0.0, 1.0, 1.0 );
-	} else {
-		width = m_font->getWidth( m_completionPrefix.c_str(), -1 );
-		textWidth = m_font->getWidth( m_editLine.c_str() + m_completionPrefix.length(), -1 );
-		Print( m_font, 0.0, y, ( prompt + m_completionPrefix ).c_str(), -1, 0.0, 0.0, 0.0, 1.0, 1.0 );
-		Print( m_font, promptWidth + width, y, m_editLine.c_str() + m_completionPrefix.length(), -1, 0.0, 0.0, 0.0, 1.0, 1.0 );
+	Print( m_font, 0.0, y, ( prompt + m_editLine ).c_str(), -1, 0.0, 0.0, 0.0, 1.0, 1.0 );
+	if ( !m_completionReset && m_cursor > m_completionCursor ) {
+		width = m_font->getWidth( m_editLine.c_str(), m_completionCursor );
+		textWidth = m_font->getWidth( m_editLine.c_str() + m_completionCursor, m_cursor - m_completionCursor );
 		UIRect2D rect( promptWidth + width, y, textWidth, m_font->getHeight() );
 		DrawBoxWithSolidBorder( rect, UBlack, URed, 1, BOXSTYLE_BORDER, 1.0 );
 	}
@@ -722,6 +788,7 @@ void UIConsole::Clear( void ) {
 	m_firstLine = 0;
 	m_cursor = 0;
 	m_editLine = "";
+	m_completionReset = true;
 	if ( m_scroll ) {
 		m_scroll->m_numItems = 0;
 	}

@@ -1863,6 +1863,18 @@ void R_AddTikiSurfaces( trRefEntity_t *ent ) {
 			shader = tr.shaders[dsurf->hShader[0]];
 		}
 
+#ifdef __APPLE__
+        // Ray-only model descriptors are copied immediately; do not overwrite
+        // the ring still referenced by normal draw commands.
+        if (aliceRaySubmission) {
+            tiki_tess_data_t desc={SF_TIKI_MESH,surface,oldSurface};
+            AliceQueueSurface(&desc.surfaceType,shader);
+            oldSurface=(tikiSurface_t *)((byte *)oldSurface+oldSurface->ofsEnd);
+            surface=(tikiSurface_t *)((byte *)surface+surface->ofsEnd);
+            dsurf++;
+            continue;
+        }
+#endif
 		tess_surfaces[tess_surface_index].surfaceType = SF_TIKI_MESH;
 		tess_surfaces[tess_surface_index].surface = surface;
 		tess_surfaces[tess_surface_index].oldSurface = oldSurface;

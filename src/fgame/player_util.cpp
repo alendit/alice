@@ -167,7 +167,7 @@ void Player::RemoveEnt( Event *ev ) {
 	if ( !ent ) {
 		return;
 	}
-	ent->PostEvent( Event( EV_Remove ), 0 );
+	ent->PostEvent( new Event( EV_Remove ), 0 );
 }
 
 //====================
@@ -244,7 +244,7 @@ void Player::RemoveClass( Event *ev ) {
 			continue;
 
 		if ( ent->inheritsFrom( classname.c_str() ) ) {
-			ent->PostEvent( Event( EV_Remove ), 0 );
+			ent->PostEvent( new Event( EV_Remove ), 0 );
 		}
 	}
 }

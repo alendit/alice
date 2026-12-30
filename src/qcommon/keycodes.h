@@ -5,6 +5,9 @@
 // these are the key numbers that should be passed to KeyEvent
 //
 
+// SE_CHAR action, outside the Unicode range; never a bindable key.
+#define CONSOLE_PASTE_CHAR 0x110000
+
 // normal keys should be passed as lowercased ascii
 
 typedef enum {

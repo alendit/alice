@@ -28,10 +28,12 @@ protected:
 	int           m_firstLine;
 	int           m_numLines;
 	int           m_cursor;
-	str           m_completionPrefix;
+	str           m_beforeCompletion;
 	bool          m_completionReset;
-	int           m_commandCompletionIndex;
-	int           m_cvarCompletionIndex;
+	int           m_completionCursor;
+	int           m_completionIndex;
+	void Complete( bool reverse );
+	void Insert( const char *text );
 	void ( *m_consolehandler )( const char *text );
 
 public:

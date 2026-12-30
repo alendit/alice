@@ -1,4 +1,9 @@
 #include "tr_local.h"
+#ifdef __APPLE__
+#include "metal.h"
+#elif defined(__EMSCRIPTEN__)
+#include "../web/scene.h"
+#endif
 
 backEndData_t	*backEndData[SMP_FRAMES];
 backEndState_t	backEnd;
@@ -622,7 +627,7 @@ void RB_BeginDrawingView (void) {
 RB_RenderDrawSurfList
 ==================
 */
-void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
+static void RB_DrawStages( drawSurf_t *drawSurfs, int numDrawSurfs, int overlays ) {
 	shader_t		*shader, *oldShader;
 	int				fogNum, oldFogNum;
 	int				entityNum, oldEntityNum;
@@ -637,7 +642,7 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	originalTime = backEnd.refdef.floatTime;
 
 	// clear the z buffer, set the modelview, etc
-	RB_BeginDrawingView ();
+	if (!overlays) RB_BeginDrawingView ();
 
 	// draw everything
 	oldEntityNum = -1;
@@ -649,7 +654,7 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	oldSort = ( unsigned )-1;
 	depthRange = qfalse;
 
-	backEnd.pc.c_surfaces += numDrawSurfs;
+	if (!overlays) backEnd.pc.c_surfaces += numDrawSurfs;
 
 	for (i = 0, drawSurf = drawSurfs ; i < numDrawSurfs ; i++, drawSurf++) {
 		if ( drawSurf->sort == oldSort && *( surfaceType_t * )drawSurf->surface != SF_SPRITE ) {
@@ -667,6 +672,12 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 			R_DecomposeSort( drawSurf->sort, &entityNum, &shader, &fogNum, &dlighted );
 		}
 
+#ifdef __APPLE__
+        if (overlays && !AliceSceneOverlay(shader,entityNum)) {
+            oldSort=(unsigned)-1;
+            continue;
+        }
+#endif
 		//
 		// change the tess parameters if needed
 		// a "entityMergable" shader is a shader that can have surfaces from seperate
@@ -727,6 +738,9 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 			oldEntityNum = entityNum;
 		}
 
+#ifdef __APPLE__
+        if (!AliceSceneReplacement())
+#endif
 		if ( backEnd.currentEntity->e.tiki && shader->needsLighting ) {
 			R_Sphere_SetupEntity();
 		}
@@ -755,13 +769,28 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 #if 0
 	RB_DrawSun();
 #endif
+#ifdef __APPLE__
+    if (AliceSceneReplacement()) return; // trace before drawing any flares/effects
+#endif
 	// darken down any stencil shadows
-	RB_ShadowFinish();
+	if (!overlays) RB_ShadowFinish();
 
 	// add light flares on lights that aren't obscured
 	RB_RenderFlares();
 
 	R_DrawLensFlares();
+}
+
+void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
+    RB_DrawStages(drawSurfs,numDrawSurfs,0);
+#ifdef __APPLE__
+    if (AliceSceneReplacement()) {
+        // On success use the traced depth for native overlay stages. On a
+        // resource failure replay the full native renderer, including lighting.
+        int overlays=AliceSceneDraw();
+        RB_DrawStages(drawSurfs,numDrawSurfs,overlays);
+    }
+#endif
 }
 
 void RB_RenderSpriteSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
@@ -829,10 +858,32 @@ const void	*RB_DrawSurfs( const void *data ) {
 
 	cmd = (const drawSurfsCommand_t *)data;
 
+#ifdef __APPLE__
+	// Replay only the frozen render list. No second client tick, entity
+	// simulation, input, animation clock or path history on the left.
+	if ( aliceCompare ) {
+		AliceRasterView( ALICE_ORIGINAL_VIEW );
+		backEnd.refdef = cmd->refdef;
+		backEnd.viewParms = cmd->viewParms;
+		RB_RenderDrawSurfList( cmd->drawSurfs, cmd->numDrawSurfs );
+		AliceRasterView( ALICE_CONFIGURED_VIEW );
+	}
+#endif
 	backEnd.refdef = cmd->refdef;
 	backEnd.viewParms = cmd->viewParms;
 
+#ifdef __APPLE__
+	AliceSceneStart();
+#elif defined(__EMSCRIPTEN__)
+	WebView();
+#endif
 	RB_RenderDrawSurfList( cmd->drawSurfs, cmd->numDrawSurfs );
+#ifdef __APPLE__
+	AliceSceneDraw();
+	if ( aliceCompare ) AliceRasterView( ALICE_BOTH );
+#elif defined(__EMSCRIPTEN__)
+	WebResolve();
+#endif
 
 	return (const void *)(cmd + 1);
 }

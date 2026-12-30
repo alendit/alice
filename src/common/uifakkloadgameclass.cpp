@@ -307,7 +307,7 @@ str FAKKLoadGameItem::getListItemString( int index ) {
 		}
 
 		timestring = newlocale;
-		Com_Printf( "TIME LOCALE SET TO: %s \n", timestring );
+		Com_Printf( "TIME LOCALE SET TO: %s \n", timestring.c_str() );
 		strftime( buffer, sizeof( buffer ), "%c", localtime( &t ) );
 		timestring = buffer;
 		setlocale( LC_TIME, oldlocale );

@@ -58,7 +58,9 @@ Levelmarks::Levelmarks() {
 	} else {
 		mark_orientation = "90";
 	}
-	PostEvent( EV_Mark_Setup, FRAMETIME + 1.4 );
+	if ( !LoadingSavegame ) {
+		PostEvent( EV_Mark_Setup, FRAMETIME + 1.4 );
+	}
 }
 
 void Levelmarks::MarkSetup( Event *ev ) {

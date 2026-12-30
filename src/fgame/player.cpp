@@ -3024,6 +3024,12 @@ void Player::InitPhysics( void ) {
 	rope_grabbed = NULL;
 	memset( &last_ucmd, 0, sizeof( last_ucmd ) );
 
+	// Player::Archive restores this pointer after the saved entities are read.
+	// Creating a temporary reticle here steals the first saved non-player slot.
+	if ( LoadingSavegame ) {
+		jump_reticule = NULL;
+		return;
+	}
 	jump_reticule = new Entity;
 	jump_reticule->setModel( "jumpreticule.tik" );
 	jump_reticule->edict->s.eType = ET_MODELANIM;

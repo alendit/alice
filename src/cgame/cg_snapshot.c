@@ -107,6 +107,9 @@ void CG_SetInitialSnapshot( snapshot_t *snap ) {
 	entityState_t *state;
 
 	cg.snap = snap;
+	// The initial snapshot after vid_restart can lead the old render clock.
+	// Clamp before resetting entities, not just at the end of ProcessSnapshots.
+	if ( cg.time < snap->serverTime ) cg.time = snap->serverTime;
 
 	// sort out solid entities
 	CG_BuildSolidList();

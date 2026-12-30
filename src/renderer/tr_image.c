@@ -800,12 +800,17 @@ image_t *R_CreateImage( const char *name, const byte *pic, int width, int height
 	return image;
 }
 
-static void LoadFTX( const char *name, byte **pic, int *width, int *height, qboolean *hasAlpha ) {
+static void LoadFTX( const char *name, byte **pic, int *width, int *height, qboolean *hasAlpha, int *overridden ) {
 	fileHandle_t	h;
 	ftx_t			header;
 	int				size;
 
 	*pic = NULL;
+#ifdef __APPLE__
+	if ( aliceCompare ) {
+		if ( FS_CompareFTX( name, &h, overridden ) <= 0 ) return;
+	} else
+#endif
 	if ( ri.FS_FOpenFileRead( name, &h, qfalse, qtrue ) <= 0 ) {
 		return;
 	}
@@ -1099,7 +1104,8 @@ Loads any of the supported image types into a cannonical
 32 bit format.
 =================
 */
-void R_LoadImage( const char *name, byte **pic, int *width, int *height, qboolean *hasAlpha ) {
+static void R_LoadImageSource( const char *name, byte **pic, int *width, int *height, qboolean *hasAlpha, int *overridden ) {
+	*overridden = 0;
 	int		len;
 	int		timeStart = 0;
 	qboolean	usedFTX = qtrue;
@@ -1125,8 +1131,9 @@ void R_LoadImage( const char *name, byte **pic, int *width, int *height, qboolea
 		altname[len-3] = 'f';
 		altname[len-2] = 't';
 		altname[len-1] = 'x';
-		LoadFTX( altname, pic, width, height, hasAlpha );
+		LoadFTX( altname, pic, width, height, hasAlpha, overridden );
 		if ( !*pic ) {
+			*overridden = 0;
 			usedFTX = qfalse;
 			LoadTGA( name, pic, width, height, hasAlpha );
 		}
@@ -1147,6 +1154,38 @@ void R_LoadImage( const char *name, byte **pic, int *width, int *height, qboolea
 	}
 }
 
+
+void R_LoadImage( const char *name, byte **pic, int *width, int *height, qboolean *hasAlpha ) {
+	int overridden;
+	R_LoadImageSource( name, pic, width, height, hasAlpha, &overridden );
+}
+
+#ifdef __APPLE__
+static void R_OriginalPaint( image_t *image ) {
+	int width, height, format, w, h;
+	qboolean alpha;
+	byte *pic;
+	char name[MAX_QPATH];
+	Q_strncpyz( name, image->imgName, sizeof(name) );
+	strcpy( name + strlen(name) - 3, "ftx" );
+	LoadFTX( name, &pic, &width, &height, &alpha, NULL );
+	if ( !pic ) {
+		ri.Printf( PRINT_WARNING, "Comparison: no base FTX for %s; sharing overlay.\n", name );
+		return;
+	}
+	// Use the original dimensions, mip generator, gamma and sampler. Keep
+	// the engine image metadata and RT texture name on the configured image.
+	GL_SelectTexture( 0 );
+	AliceBindOriginal( image->texnum );
+	Upload32( (unsigned *)pic, width, height, image->mipmap, image->allowPicmip,
+	          qfalse, image->force32bit, alpha, 0, &format, &w, &h );
+	qglTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, image->wrapClampMode );
+	qglTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, image->wrapClampMode );
+	qglBindTexture( GL_TEXTURE_2D, 0 );
+	glState.currenttextures[0] = -1;
+	ri.Free( pic );
+}
+#endif
 
 /*
 ===============
@@ -1197,7 +1236,8 @@ image_t	*R_FindImageFile( const char *name, qboolean mipmap, qboolean allowPicmi
 	//
 	// load the pic from disk
 	//
-	R_LoadImage( name, &pic, &width, &height, &hasAlpha );
+	int overridden;
+	R_LoadImageSource( name, &pic, &width, &height, &hasAlpha, &overridden );
 	if ( pic == NULL ) {                                    // if that fails
 		return NULL;
 	}
@@ -1208,6 +1248,9 @@ image_t	*R_FindImageFile( const char *name, qboolean mipmap, qboolean allowPicmi
 		R_SetGhostImage( name, image );
 	}
 	ri.Free( pic );
+#ifdef __APPLE__
+	if ( overridden ) R_OriginalPaint( image );
+#endif
 	return image;
 }
 

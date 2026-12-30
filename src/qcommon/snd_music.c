@@ -9,6 +9,9 @@ void MUSIC_FreeSongs( void ) {
 	for ( i = 0; i < music_numsongs; i++ ) {
 		handle = S_RegisterSong( music_songs[i].path );
 		if ( handle ) {
+			#ifndef _WIN32
+			S_ReleaseSong( handle );
+#else
 			sfx = &s_knownSfx[handle];
 			if ( sfx ) {
 				if ( sfx->data ) {
@@ -16,6 +19,7 @@ void MUSIC_FreeSongs( void ) {
 				}
 				memset( sfx, 0, sizeof( *sfx ) );
 			}
+#endif
 		}
 		memset( &music_songs[i], 0, sizeof( music_songs[i] ) );
 	}
@@ -162,7 +166,7 @@ int MUSIC_LoadSoundtrackFile( const char *name ) {
 	}
 
 	CL_UpdateLoadingScreen();
-	FS_ReadFile( filename, &buffer );
+	FS_ReadFile( filename, (void **)&buffer );
 	CL_UpdateLoadingScreen();
 	if ( !buffer ) {
 		Com_DPrintf( "Couldn't load %s\n", filename );
@@ -320,7 +324,7 @@ void Music_Update( void ) {
 							music_volume = new_music_volume;
 						}
 					} else if ( music_fadedirection == 1 ) {
-						music_volume = 1.0 - ( old_music_volume - new_music_volume ) * ( cls.realtime - music_fadestarttime ) / ( music_volume_fade_time * 1000.0 );
+						music_volume = old_music_volume - ( old_music_volume - new_music_volume ) * ( cls.realtime - music_fadestarttime ) / ( music_volume_fade_time * 1000.0 );
 						if ( music_volume < new_music_volume ) {
 							music_volume = new_music_volume;
 						}

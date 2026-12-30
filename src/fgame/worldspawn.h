@@ -53,11 +53,11 @@ public:
 	~World();
 
 	void        FreeTargetList( void );
-	TargetList *GetTargetList( str &targetname, qboolean createnew = qtrue );
+	TargetList *GetTargetList( str targetname, qboolean createnew = qtrue );
 	TargetList *GetTargetList( int index );
 	void        AddTargetEntity( str &targetname, Entity *ent );
 	void        RemoveTargetEntity( str &targetname, Entity *ent );
-	Entity     *GetNextEntity( str &targetname, Entity *ent );
+	Entity     *GetNextEntity( str targetname, Entity *ent );
 	void        SetSoundtrack( Event *ev );
 	void        SetGravity( Event *ev );
 	void        SetSkipThread( Event *ev );

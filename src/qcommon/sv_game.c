@@ -1003,7 +1003,15 @@ void SV_InitGameProgs( void ) {
 	}
 
 	CL_UpdateLoadingScreen();
-	ge->Init( svs.time, Com_Milliseconds() );
+#ifdef __APPLE__
+	// fixedtime fixes the clock step, not the initial actor RNG. A random
+	// scripted move can otherwise push the Garden 3 camera off its mark.
+	if ( getenv("ALICE_HEADLESS") && (getenv("ALICE_CAMERA_GRID") || getenv("ALICE_CHECK_PAIR")) ) {
+		Com_Printf( "Camera fixture: game seed 1001\n" );
+		ge->Init( svs.time, 1001 );
+	} else
+#endif
+		ge->Init( svs.time, Com_Milliseconds() );
 
 	if ( ge->error_message ) {
 		const char *msg;

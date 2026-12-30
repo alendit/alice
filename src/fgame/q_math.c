@@ -140,40 +140,9 @@ BoxOnPlaneSide
 
 Returns 1, 2, or 1 + 2
 
-// this is the slow, general version
-int BoxOnPlaneSide2 (vec3_t emins, vec3_t emaxs, struct cplane_s *p)
-{
-	int		i;
-	float	dist1, dist2;
-	int		sides;
-	vec3_t	corners[2];
-
-	for (i=0 ; i<3 ; i++)
-	{
-		if (p->normal[i] < 0)
-		{
-			corners[0][i] = emins[i];
-			corners[1][i] = emaxs[i];
-		}
-		else
-		{
-			corners[1][i] = emins[i];
-			corners[0][i] = emaxs[i];
-		}
-	}
-	dist1 = DotProduct (p->normal, corners[0]) - p->dist;
-	dist2 = DotProduct (p->normal, corners[1]) - p->dist;
-	sides = 0;
-	if (dist1 >= 0)
-		sides = 1;
-	if (dist2 < 0)
-		sides |= 2;
-
-	return sides;
-}
-
 ==================
 */
+#ifdef _WIN32
 #pragma warning( disable: 4035 )
 __declspec( naked ) int BoxOnPlaneSide (vec3_t emins, vec3_t emaxs, struct cplane_s *p)
 {
@@ -406,6 +375,38 @@ Lerror:
 }
 
 #pragma warning( default: 4035 )
+#else
+int BoxOnPlaneSide(vec3_t emins, vec3_t emaxs, struct cplane_s *p) {
+	int		i;
+	float	dist1, dist2;
+	int		sides;
+	vec3_t	corners[2];
+
+	for (i=0 ; i<3 ; i++)
+	{
+		if (p->normal[i] < 0)
+		{
+			corners[0][i] = emins[i];
+			corners[1][i] = emaxs[i];
+		}
+		else
+		{
+			corners[1][i] = emins[i];
+			corners[0][i] = emaxs[i];
+		}
+	}
+	dist1 = DotProduct (p->normal, corners[0]) - p->dist;
+	dist2 = DotProduct (p->normal, corners[1]) - p->dist;
+	sides = 0;
+	if (dist1 >= 0)
+		sides = 1;
+	if (dist2 < 0)
+		sides |= 2;
+
+	return sides;
+
+}
+#endif
 
 float	Q_random( int *seed ) {
 	return ( Q_rand( seed ) & 0xffff ) / (float)0x10000;
@@ -802,6 +803,7 @@ void AccumulatePosition( vec3_t dstOrigin, vec3_t childOrigin, vec3_t parentOrig
 /*
 ** float q_rsqrt( float number )
 */
+#ifdef _WIN32
 static const float ONE_HALF = 0.5f;
 static const float THREE_HALVES = 1.5f;
 __declspec(naked) float Q_rsqrt ( float f )
@@ -831,6 +833,9 @@ __declspec(naked) float Q_rsqrt ( float f )
 		ret
 	}
 }
+#else
+float Q_rsqrt(float f) { return 1.0f / sqrtf(f); }
+#endif
 
 float Q_fabs( float f ) {
 	int tmp = * ( int * ) &f;

@@ -469,7 +469,9 @@ SmashableWall::SmashableWall() {
 	breakModel = "";
 	smashSound = "";
 	killThread = "";
-	PostEvent( EV_SmashableWall_Setup, EV_POSTSPAWN );
+	if ( !LoadingSavegame ) {
+		PostEvent( EV_SmashableWall_Setup, EV_POSTSPAWN );
+	}
 }
 
 void SmashableWall::SetBreakValue( Event *ev ) {
@@ -715,7 +717,7 @@ void TriggerFall::FallToInfinity( Event *ev ) {
 			other->velocity[2] *= 0.75;
 			other->deadflag = DEAD_DYING;
 			gi.SetSaveDisabled( 1 );
-			( (Player *)other )->ForceState( "KILLED_FALLING", NULL );
+			( (Player *)other )->ForceState( "KILLED_FALLING", "" );
 			thread = ExecuteThread( "shrink_alice", qfalse );
 			if ( thread ) {
 				thread->allow_deadtime = false;
@@ -836,7 +838,9 @@ CLASS_DECLARATION( Entity, LavaEffects, "func_lavaeffects" ) {
 LavaEffects::LavaEffects() {
 	mintime = 0.5f;
 	randomTime = 1.0f;
-	PostEvent( EV_Lava_Event, EV_POSTSPAWN );
+	if ( !LoadingSavegame ) {
+		PostEvent( EV_Lava_Event, EV_POSTSPAWN );
+	}
 }
 
 void LavaEffects::Archive( Archiver &arc ) {
@@ -959,7 +963,9 @@ CLASS_DECLARATION( Trigger, TriggerRemove, "trigger_remove" ) {
 	{ NULL, NULL }
 };
 TriggerRemove::TriggerRemove() {
-	PostEvent( EV_Trigger_Remove, 1.0f );
+	if ( !LoadingSavegame ) {
+		PostEvent( EV_Trigger_Remove, 1.0f );
+	}
 }
 
 void TriggerRemove::RemoveStuff( Event *ev ) {

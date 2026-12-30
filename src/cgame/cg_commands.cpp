@@ -2786,15 +2786,18 @@ void ClientGameCommandManager::SetAccel( Event *ev ) {
 		if ( accel == "crandom" ) {
 			m_spawnthing->cgd.accelRandType[j] = CRANDOM;
 			m_spawnthing->cgd.accelBase[j] = ev->GetFloat( i++ );
-			m_spawnthing->cgd.accel[j] = crandom() * m_spawnthing->cgd.accelBase[j++];
+			m_spawnthing->cgd.accel[j] = crandom() * m_spawnthing->cgd.accelBase[j];
+			j++;
 		} else if ( accel == "random" ) {
 			m_spawnthing->cgd.accelRandType[j] = RANDOM;
 			m_spawnthing->cgd.accelBase[j] = ev->GetFloat( i++ );
-			m_spawnthing->cgd.accel[j] = random() * m_spawnthing->cgd.accelBase[j++];
+			m_spawnthing->cgd.accel[j] = random() * m_spawnthing->cgd.accelBase[j];
+			j++;
 		} else {
 			m_spawnthing->cgd.accelRandType[j] = NOT_RANDOM;
 			m_spawnthing->cgd.accelBase[j] = atof( accel.c_str() );
-			m_spawnthing->cgd.accel[j] = m_spawnthing->cgd.accelBase[j++];
+			m_spawnthing->cgd.accel[j] = m_spawnthing->cgd.accelBase[j];
+			j++;
 		}
 	}
 

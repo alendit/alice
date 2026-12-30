@@ -7,9 +7,13 @@
  *
  *****************************************************************************/
 
+#ifdef _WIN32
 #include <windows.h>
 #include <io.h>
 #include <direct.h>
+#else
+#include <sys/statvfs.h>
+#endif
 #include <errno.h>
 #include <sys/stat.h>
 
@@ -85,6 +89,7 @@ static	cvar_t		*fs_copyfiles;
 static	cvar_t		*fs_restrict;
 static	cvar_t		*fs_remasteredmodels;
 static	searchpath_t	*fs_searchpaths;
+static	searchpath_t	*fs_baseSearch; // first base-game entry, below optional mod overrides
 static	cvar_t		*fs_gamedirvar;
 static	int			fs_readCount;					// total bytes read
 static	int			fs_loadCount;					// total files read
@@ -588,7 +593,8 @@ Used for streaming data out of either a
 separate file or a ZIP file.
 ===========
 */
-int FS_FOpenFileRead( const char *filename, fileHandle_t *file, qboolean uniqueFILE, qboolean quiet ) {
+static int FS_OpenReadFrom( searchpath_t *first, const char *filename, fileHandle_t *file,
+                           qboolean uniqueFILE, qboolean quiet, int *overridden ) {
 	searchpath_t	*search;
 	char			*netpath;
 	pack_t			*pak;
@@ -659,7 +665,9 @@ searchpaths:
 	fsh[*file].handleFiles.unique = uniqueFILE;
 	FS_ResetMemoryFile( &fsh[*file], 0 );
 
-	for ( search = fs_searchpaths ; search ; search = search->next ) {
+	if ( overridden ) *overridden = 1;
+	for ( search = first ; search ; search = search->next ) {
+		if ( overridden && search == fs_baseSearch ) *overridden = 0;
 		// is the element a pak file?
 		if ( search->pack && search->pack->hashTable[hash] ) {
 			// disregard if it doesn't match one of the allowed pure pak files
@@ -762,6 +770,18 @@ searchpaths:
 	*file = 0;
 	return -1;
 }
+
+int FS_FOpenFileRead( const char *filename, fileHandle_t *file, qboolean uniqueFILE, qboolean quiet ) {
+	return FS_OpenReadFrom( fs_searchpaths, filename, file, uniqueFILE, quiet, NULL );
+}
+
+#ifdef __APPLE__
+// Never change fs_game or the global search order. Reuse normal path, pack
+// and access checks. The second lookup is only needed for overridden art.
+int FS_CompareFTX( const char *name, fileHandle_t *file, int *overridden ) {
+	return FS_OpenReadFrom( overridden ? fs_searchpaths : fs_baseSearch, name, file, qfalse, qtrue, overridden );
+}
+#endif
 
 /*
 =================
@@ -1560,6 +1580,7 @@ void FS_TouchFile_f( void ) {
 	}
 }
 
+#ifdef _WIN32
 int FS_DosDirCompareName( const void *a, const void *b ) {
 	return _stricmp( ( ( struct _finddata_t * )a )->name, ( ( struct _finddata_t * )b )->name );
 }
@@ -1973,6 +1994,7 @@ void FS_DosDir_f( void ) {
 		Com_Printf( "No files found\n" );
 	}
 }
+#endif
 
 //===========================================================================
 
@@ -2033,7 +2055,7 @@ static void FS_AddGameDirectory( const char *path, const char *dir ) {
 		sorted[i] = pakfiles[i];
 	}
 
-	qsort( sorted, numfiles, 4, paksort );
+	qsort( sorted, numfiles, sizeof( *sorted ), paksort );
 
 	localized = Loc_GetLanguagePak();
 	if ( localized ) {
@@ -2065,7 +2087,7 @@ static void FS_AddGameDirectory( const char *path, const char *dir ) {
 		sorted[i] = pakfiles[i];
 	}
 
-	qsort( sorted, numfiles, 4, paksort );
+	qsort( sorted, numfiles, sizeof( *sorted ), paksort );
 
 	for ( i = 0 ; i < numfiles ; i++ ) {
 		pakfile = FS_BuildOSPath( path, dir, va( "%s/%s", Loc_GetLanguageDir(), sorted[i] ) );
@@ -2107,7 +2129,7 @@ void FS_Shutdown( void ) {
 	}
 
 	// any FS_ calls will now be an error until reinitialized
-	fs_searchpaths = NULL;
+	fs_searchpaths = fs_baseSearch = NULL;
 
 	Cmd_RemoveCommand( "path" );
 	Cmd_RemoveCommand( "dir" );
@@ -2138,6 +2160,7 @@ static void FS_Startup( const char *gameName ) {
 		FS_AddGameDirectory( fs_cdpath->string, gameName );
 	}
 	FS_AddGameDirectory( fs_basepath->string, gameName );
+	fs_baseSearch = fs_searchpaths;
 
 	// check for additional game folder for mods
 	if ( fs_gamedirvar->string[0] && !Q_stricmp( gameName, BASEGAME ) && Q_stricmp( fs_gamedirvar->string, gameName ) ) {
@@ -2153,8 +2176,10 @@ static void FS_Startup( const char *gameName ) {
 
 	// add our commands
 	Cmd_AddCommand ("path", FS_Path_f);
+#ifdef _WIN32
 	Cmd_AddCommand ("dir", FS_DosDir_f );
 	Cmd_AddCommand ("cd", FS_ChangeDir_f );
+#endif
 	Cmd_AddCommand ("touchFile", FS_TouchFile_f );
 
 	// print the current search paths
@@ -2256,6 +2281,7 @@ void	FS_Flush( fileHandle_t f ) {
 }
 
 void FS_FileTime( const char *filename, char *date, char *size ) {
+#ifdef _WIN32
 	struct _finddata_t	fileinfo;
 	long			handle;
 	struct tm		*t;
@@ -2273,6 +2299,14 @@ void FS_FileTime( const char *filename, char *date, char *size ) {
 		sprintf( size, "%d", fileinfo.size );
 	}
 	_findclose( handle );
+#else
+    struct stat st;
+    date[0] = size[0] = 0;
+    if (!stat(FS_BuildOSPath(fs_basepath->string, fs_gamedir, filename), &st)) {
+        strftime(date, 24, "%m/%d/%Y %I:%M%p", localtime(&st.st_mtime));
+        sprintf(size, "%lld", st.st_size);
+    }
+#endif
 }
 
 int FS_FileNewer( const char *src, const char *dest ) {
@@ -2302,6 +2336,7 @@ void FS_DeleteFile( const char *filename ) {
 	remove( ospath );
 }
 
+#ifdef _WIN32
 int FS_FreeDiskSpaceKB( void ) {
 	const char		*path;
 	char			drive[4];
@@ -2352,6 +2387,14 @@ int FS_FreeDiskSpaceKB( void ) {
 	}
 	return result;
 }
+#else
+int FS_FreeDiskSpaceKB(void) {
+    struct statvfs st;
+    if (statvfs(Com_GetMyGamesPath(), &st)) return 0;
+    uint64_t kb = st.f_bavail * (uint64_t)st.f_frsize / 1024;
+    return kb > INT_MAX ? INT_MAX : (int)kb;
+}
+#endif
 
 void FS_CopyGameFile( const char *fromPath, const char *toPath ) {
 	char	frompath[MAX_OSPATH];

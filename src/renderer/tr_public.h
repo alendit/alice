@@ -161,7 +161,7 @@ typedef struct {
 	void	(*TIKI_CalculateBounds)( int tikihandle, float scale, vec3_t mins, vec3_t maxs );
 	float	(*TIKI_GlobalRadius)( int tikihandle );
 	void	(*CM_BoxTrace)( trace_t *results, const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs, int model, int brushmask, qboolean cylinder );
-	const char *(*CM_EntityString)( void );
+	char *(*CM_EntityString)( void );
 	void	(*SetPerformanceCounters)( int, int, int, int, int, int );
 	qshared_t *(*GetSharedHandle)( void );
 	debugline_t **debugLines;

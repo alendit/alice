@@ -1,6 +1,11 @@
 // tr_shade.c
 
 #include "tr_local.h"
+#ifdef __APPLE__
+#include "metal.h"
+#elif defined(__EMSCRIPTEN__)
+#include "../web/scene.h"
+#endif
 
 /*
 
@@ -1354,6 +1359,14 @@ void RB_EndSurface( void ) {
 		ri.Error( ERR_DROP, "RB_EndSurface() - SHADER_MAX_VERTEXES hit" );
 	}
 
+#ifdef __APPLE__
+    if (aliceRayTess || AliceSceneReplacement()) {
+        if (tess.shader->numDeforms) RB_DeformTessGeometry();
+        AliceSceneBatch();
+        tess.numIndexes=0;
+        return;
+    }
+#endif
 	if ( tess.shader == tr.shadowShader ) {
 		RB_ShadowTessEnd();
 		tess.numIndexes = 0;
@@ -1376,7 +1389,15 @@ void RB_EndSurface( void ) {
 	//
 	// call off to shader specific tess end function
 	//
+#ifdef __EMSCRIPTEN__
+	WebMaterial();
+#endif
 	tess.currentStageIteratorFunc();
+#ifdef __APPLE__
+	AliceSceneBatch();
+#elif defined(__EMSCRIPTEN__)
+	WebPose();
+#endif
 
 	//
 	// draw debugging stuff

@@ -884,3 +884,14 @@ void R_Sphere_InitLights( void ) {
 		}
 	}
 }
+
+#ifdef __APPLE__
+#include "metal.h"
+void AliceGetEnvironment(AliceEnvironment *env) {
+    VectorScale(ambientlight,1.0f/255.0f,env->ambient);
+    if (s_sun.exists) {
+        VectorScale(s_sun.color,1.0f/255.0f,env->sun);
+        VectorCopy(s_sun.direction,env->direction);
+    }
+}
+#endif

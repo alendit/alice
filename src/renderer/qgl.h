@@ -5,8 +5,18 @@
 #ifndef __QGL_H__
 #define __QGL_H__
 
+#ifdef _WIN32
 #include <windows.h>
 #include <gl/gl.h>
+#elif defined(__EMSCRIPTEN__)
+#include <GL/gl.h>
+#ifndef APIENTRY
+#define APIENTRY
+#endif
+#else
+#include <OpenGL/gl.h>
+#define APIENTRY
+#endif
 
 //===========================================================================
 
@@ -96,6 +106,7 @@ extern	int	qglTextureNonPowerOfTwoExists;
 
 // windows systems use a function pointer for each call so we can load minidrivers
 
+#ifdef _WIN32
 extern  void ( APIENTRY * qglAccum )(GLenum op, GLfloat value);
 extern  void ( APIENTRY * qglAlphaFunc )(GLenum func, GLclampf ref);
 extern  GLboolean ( APIENTRY * qglAreTexturesResident )(GLsizei n, const GLuint *textures, GLboolean *residences);
@@ -466,5 +477,73 @@ extern BOOL ( WINAPI * qwglRealizeLayerPalette)(HDC, int, BOOL);
 extern BOOL ( WINAPI * qwglSwapLayerBuffers)(HDC, UINT);
 
 extern BOOL ( WINAPI * qwglSwapIntervalEXT)( int interval );
+#else
+#include "raster.h"
+#define qglAlphaFunc (aliceNative ? arAlphaFunc : glAlphaFunc)
+#define qglArrayElement (aliceNative ? arArrayElement : glArrayElement)
+#define qglBegin (aliceNative ? arBegin : glBegin)
+#define qglBindTexture (aliceNative ? arBindTexture : glBindTexture)
+#define qglBlendFunc (aliceNative ? arBlendFunc : glBlendFunc)
+#define qglCallList (aliceNative ? arCallList : glCallList)
+#define qglClear (aliceNative ? arClear : glClear)
+#define qglClearColor (aliceNative ? arClearColor : glClearColor)
+#define qglClearDepth (aliceNative ? arClearDepth : glClearDepth)
+#define qglClearStencil (aliceNative ? arClearStencil : glClearStencil)
+#define qglClipPlane (aliceNative ? arClipPlane : glClipPlane)
+#define qglColor3f (aliceNative ? arColor3f : glColor3f)
+#define qglColor3fv (aliceNative ? arColor3fv : glColor3fv)
+#define qglColor4f (aliceNative ? arColor4f : glColor4f)
+#define qglColor4ubv (aliceNative ? arColor4ubv : glColor4ubv)
+#define qglColorMask (aliceNative ? arColorMask : glColorMask)
+#define qglColorPointer (aliceNative ? arColorPointer : glColorPointer)
+#define qglCullFace (aliceNative ? arCullFace : glCullFace)
+#define qglDeleteTextures (aliceNative ? arDeleteTextures : glDeleteTextures)
+#define qglDepthFunc (aliceNative ? arDepthFunc : glDepthFunc)
+#define qglDepthMask (aliceNative ? arDepthMask : glDepthMask)
+#define qglDepthRange (aliceNative ? arDepthRange : glDepthRange)
+#define qglDisable (aliceNative ? arDisable : glDisable)
+#define qglDisableClientState (aliceNative ? arDisableClientState : glDisableClientState)
+#define qglDrawBuffer (aliceNative ? arDrawBuffer : glDrawBuffer)
+#define qglDrawElements (aliceNative ? arDrawElements : glDrawElements)
+#define qglEnable (aliceNative ? arEnable : glEnable)
+#define qglEnableClientState (aliceNative ? arEnableClientState : glEnableClientState)
+#define qglEnd (aliceNative ? arEnd : glEnd)
+#define qglFinish (aliceNative ? arFinish : glFinish)
+#define qglFogf (aliceNative ? arFogf : glFogf)
+#define qglFogfv (aliceNative ? arFogfv : glFogfv)
+#define qglGetError (aliceNative ? arGetError : glGetError)
+#define qglGetIntegerv (aliceNative ? arGetIntegerv : glGetIntegerv)
+#define qglLineStipple (aliceNative ? arLineStipple : glLineStipple)
+#define qglLineWidth (aliceNative ? arLineWidth : glLineWidth)
+#define qglLoadIdentity (aliceNative ? arLoadIdentity : glLoadIdentity)
+#define qglLoadMatrixf (aliceNative ? arLoadMatrixf : glLoadMatrixf)
+#define qglMatrixMode (aliceNative ? arMatrixMode : glMatrixMode)
+#define qglOrtho (aliceNative ? arOrtho : glOrtho)
+#define qglPixelStorei (aliceNative ? arPixelStorei : glPixelStorei)
+#define qglPolygonMode (aliceNative ? arPolygonMode : glPolygonMode)
+#define qglPolygonOffset (aliceNative ? arPolygonOffset : glPolygonOffset)
+#define qglPopMatrix (aliceNative ? arPopMatrix : glPopMatrix)
+#define qglPushMatrix (aliceNative ? arPushMatrix : glPushMatrix)
+#define qglReadPixels (aliceNative ? arReadPixels : glReadPixels)
+#define qglScissor (aliceNative ? arScissor : glScissor)
+#define qglShadeModel (aliceNative ? arShadeModel : glShadeModel)
+#define qglStencilFunc (aliceNative ? arStencilFunc : glStencilFunc)
+#define qglStencilMask (aliceNative ? arStencilMask : glStencilMask)
+#define qglStencilOp (aliceNative ? arStencilOp : glStencilOp)
+#define qglTexCoord2f (aliceNative ? arTexCoord2f : glTexCoord2f)
+#define qglTexCoord2fv (aliceNative ? arTexCoord2fv : glTexCoord2fv)
+#define qglTexCoordPointer (aliceNative ? arTexCoordPointer : glTexCoordPointer)
+#define qglTexEnvf (aliceNative ? arTexEnvf : glTexEnvf)
+#define qglTexImage2D (aliceNative ? arTexImage2D : glTexImage2D)
+#define qglTexParameterf (aliceNative ? arTexParameterf : glTexParameterf)
+#define qglTexParameterfv (aliceNative ? arTexParameterfv : glTexParameterfv)
+#define qglTranslatef (aliceNative ? arTranslatef : glTranslatef)
+#define qglVertex2f (aliceNative ? arVertex2f : glVertex2f)
+#define qglVertex2i (aliceNative ? arVertex2i : glVertex2i)
+#define qglVertex3f (aliceNative ? arVertex3f : glVertex3f)
+#define qglVertex3fv (aliceNative ? arVertex3fv : glVertex3fv)
+#define qglVertexPointer (aliceNative ? arVertexPointer : glVertexPointer)
+#define qglViewport (aliceNative ? arViewport : glViewport)
+#endif
 
 #endif

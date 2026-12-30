@@ -186,6 +186,10 @@ CLASS_DECLARATION( Item, Mana, "Mana" ) {
 	{ NULL, NULL }
 };
 Mana::Mana() {
+	// Item::Archive, Mana::Archive and the saved event queue restore this pickup.
+	if ( LoadingSavegame ) {
+		return;
+	}
 	altarDetach();
 	mana_size = 0;
 	decays = qfalse;

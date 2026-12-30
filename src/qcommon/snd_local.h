@@ -5,7 +5,11 @@
 
 #include "q_shared.h"
 #include "qcommon.h"
+#ifdef _WIN32
 #include "mss.h"
+#else
+typedef void *HSAMPLE;
+#endif
 
 typedef struct {
 	int			left;	// the final values will be clamped to +/- 0x00ffff00 and shifted down
@@ -180,7 +184,12 @@ extern	int	music_fadestarttime;
 extern	int	music_fadedirection;
 extern	int	music_volume_changed;
 
+#ifdef _WIN32
 extern int ( AILCALL *AIL_sample_status )( HSAMPLE handle );
+#else
+void Music_Update( void );
+void S_ReleaseSong( int handle );
+#endif
 
 qboolean	S_LoadSound( const char *name, sfx_t *sfx );
 void	S_PaintChannels( int endtime );

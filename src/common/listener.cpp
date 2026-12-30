@@ -709,7 +709,7 @@ static Event *RealAllocateEvent( void ) {
 }
 
 static void RealDeallocateEvent( Event *event ) {
-	::delete[] ( (void *)event );
+	::delete[] ( (char *)event );
 	Event_totalmemallocated -= sizeof( Event );
 }
 
@@ -757,7 +757,10 @@ CLASS_DECLARATION( Class, Listener, NULL ) {
 	{ NULL, NULL }
 };
 
-#if defined( GAME_DLL )
+#if defined( GAME_DLL ) && ( defined( __APPLE__ ) || defined( __EMSCRIPTEN__ ) )
+// potears1 can schedule more than 4500 events during level initialization.
+#define INITIALLY_ALLOCATED_EVENTS 8192
+#elif defined( GAME_DLL )
 #define INITIALLY_ALLOCATED_EVENTS 4500
 #elif defined( CGAME_DLL )
 #define INITIALLY_ALLOCATED_EVENTS 512
@@ -2062,7 +2065,7 @@ void Listener::PostEvent( Event *ev, float time, int flags ) {
 
 #ifdef GAME_DLL
 	if ( LoadingSavegame ) {
-		// while technically not bad, if we got here we have an event that is being posted while loading which is a bad thing
+		EVENT_DebugPrintf( "Save restore: unexpected %s on %s\n", ev->getName(), getClassname() );
 		assert( 0 );
 		if ( !ev->info.inuse ) {
 			delete ev;
@@ -2370,6 +2373,13 @@ void L_ShutdownEvents( void ) {
 
 	// deletes all the documentation
 	Event::ShutdownDocumentation();
+
+#if defined( __EMSCRIPTEN__ ) && ( defined( GAME_DLL ) || defined( CGAME_DLL ) )
+	// Side modules stay loaded. Their static Event constructors run only
+	// once, so retain the definitions, not the per-map queues above.
+	Event::EventSystemStarted = false;
+	return;
+#endif
 
 	if ( Event::commandList ) {
 		for ( i = Event::commandList->NumObjects(); i > 0; i-- ) {

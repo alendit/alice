@@ -1,7 +1,9 @@
 // common.c -- misc functions used in client and server
 
+#ifdef _WIN32
 #include <windows.h>
 #include <shlobj.h>
+#endif
 
 #include "q_shared.h"
 #include "qcommon.h"
@@ -772,6 +774,7 @@ void Com_Shutdown (void) {
 
 }
 
+#ifdef _WIN32
 const char *Com_GetMyGamesPath( void ) {
 	static char	shortPath[MAX_PATH];
 	wchar_t		path[MAX_PATH];
@@ -787,6 +790,7 @@ const char *Com_GetMyGamesPath( void ) {
 	}
 	return shortPath;
 }
+#endif
 
 const char *Com_GetArchiveFileName( const char *filename, const char *extension ) {
 	static char name[ MAX_OSPATH ];
@@ -1449,9 +1453,15 @@ void Com_Frame( void ) {
 			lastTime = com_frameTime;		// possible on first frame
 		}
 		msec = com_frameTime - lastTime;
+#ifdef __EMSCRIPTEN__
+		// requestAnimationFrame owns pacing. Do not spin or sleep in a worker.
+		if ( msec < 1 ) return;
+		break;
+#else
 		if ( minMsec - msec > 1 ) {
 			Sys_Sleep( 1 );
 		}
+#endif
 	} while ( msec < minMsec );
 	IN_Frame();
 	Cbuf_Execute ( 0 );

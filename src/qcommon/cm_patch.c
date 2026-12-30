@@ -920,6 +920,10 @@ static void CM_PatchCollideFromGrid( cGrid_t *grid, patchCollide_t *pf ) {
 	for ( i = 0 ; i < grid->width - 1 ; i++ ) {
 		for ( j = 0 ; j < grid->height - 1 ; j++ ) {
 
+			// With two degenerate triangles CM_GridPlane would return -1;
+			// discard this cell before CM_EdgePlaneNum dereferences it.
+			if ( gridPlanes[i][j][0] == -1 && gridPlanes[i][j][1] == -1 ) continue;
+
 			borders[EN_TOP] = -1;
 			if ( j > 0 ) {
 				borders[EN_TOP] = gridPlanes[i][j-1][1];
@@ -971,9 +975,6 @@ static void CM_PatchCollideFromGrid( cGrid_t *grid, patchCollide_t *pf ) {
 			Com_Memset( facet, 0, sizeof( *facet ) );
 
 			if ( gridPlanes[i][j][0] == gridPlanes[i][j][1] ) {
-				if ( gridPlanes[i][j][0] == -1 ) {
-					continue;		// degenrate
-				}
 				facet->surfacePlane = gridPlanes[i][j][0];
 				facet->numBorders = 4;
 				facet->borderPlanes[0] = borders[EN_TOP];

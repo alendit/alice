@@ -510,6 +510,9 @@ typedef struct srfGridMesh_s {
 	int        height;
 	float     *widthLodError;
 	float     *heightLodError;
+#ifdef __APPLE__
+	struct srfGridMesh_s *original; // comparison only; allocated with this map
+#endif
 	drawVert_t verts[1]; // variable sized
 } srfGridMesh_t;
 
@@ -518,6 +521,20 @@ typedef struct {
 	tikiSurface_t *surface;
 	tikiSurface_t *oldSurface;
 } tiki_tess_data_t;
+
+#ifdef __APPLE__
+// Independent, frame-owned queue. Never consumes primary draw-surface slots.
+#define MAX_RAY_SURFACES 4096
+typedef struct {
+    surfaceType_t *surface;
+    shader_t *shader;
+    int entity;
+    tiki_tess_data_t pose;
+} raySurface_t;
+extern int aliceRaySubmission, aliceRayTess;
+void AliceQueueCulledModels(void);
+void AliceQueueSurface(surfaceType_t *surface,shader_t *shader);
+#endif
 
 #define	VERTEXSIZE	8
 typedef struct {
@@ -751,6 +768,13 @@ typedef struct viewParms_s {
 	float          farplane_distance;
 	vec3_t         farplane_color;
 	qboolean       farplane_cull;
+#ifdef __APPLE__
+    raySurface_t *raySurfaces;
+    int numRaySurfaces;
+#endif
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
+    int isSkyView;
+#endif
 } viewParms_t;
 
 // skins allow models to be retextured without modifying the model file
@@ -783,6 +807,9 @@ typedef struct trRefEntity_s {
 	vec3_t   lightDirs[8];
 	vec3_t   lightColors[8];
 	int      numLights;
+#ifdef __APPLE__
+    qboolean rayCandidate;
+#endif
 } trRefEntity_t;
 
 typedef struct {
@@ -1330,6 +1357,9 @@ typedef struct stageVars {
 
 typedef struct shaderCommands_s {
 	glIndex_t  indexes[SHADER_MAX_INDEXES];
+#ifdef __APPLE__
+	__attribute__((aligned(16)))
+#endif
 	vec4_t     xyz[SHADER_MAX_VERTEXES];
 	vec4_t     normal[SHADER_MAX_VERTEXES];
 	vec2_t     texCoords[SHADER_MAX_VERTEXES][2];
@@ -1654,6 +1684,10 @@ typedef struct {
 	srfPoly_t           polys[MAX_POLYS];
 	polyVert_t          polyVerts[MAX_POLYVERTS];
 	refSprite_t         sprites[MAX_SPRITES];
+#ifdef __APPLE__
+    raySurface_t raySurfaces[MAX_RAY_SURFACES];
+    int rayUsed;
+#endif
 	renderCommandList_t commands;
 } backEndData_t;
 

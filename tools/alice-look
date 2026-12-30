@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Play Looking Glass or change the light in a running session. No Python packages required."""
+import argparse
+import json
+from pathlib import Path
+import shlex
+import subprocess
+
+TOOLS = Path(__file__).resolve().parent
+APP = TOOLS.parent / 'build' / 'Alice.app'
+# Match campaign.LOOKS without importing the offline NumPy/Pillow analysis stack.
+LOOKS = {'depth': (75, 100), 'local': (100, 100), 'classic': (0, 0)}
+DEFAULT_LOOK = 'local'
+
+
+def settings(look):
+    color, portrait = LOOKS[look]
+    return {'r_ptLocalColor': str(color), 'r_ptPortrait': str(portrait)}
+
+
+def launch(look, compare, level):
+    cmd = ['open', '-n', str(APP), '--args', '--ultra', '--control',
+           '+set', 'r_ptQuality', 'performance', '+set', 'r_ptBounces', '1', '+set', 'ui_console', '1']
+    if compare:
+        cmd += ['--compare', 'original', '+set', 'r_fullscreen', '0', '+set', 'r_mode', '5']
+    if look != DEFAULT_LOOK:  # Inherit the native --ultra default.
+        for key, value in settings(look).items():
+            cmd += ['+set', key, value]
+    if level is not None:
+        maps = json.loads((TOOLS / 'fixtures' / 'campaign.json').read_text())
+        if level not in maps:
+            raise ValueError('Choose a campaign camera map: ' + ', '.join(sorted(maps)))
+        cmd += ['+map', level]
+    return cmd
+
+
+def control(*args):
+    return json.loads(subprocess.check_output([str(TOOLS / 'alice-ctl'), *args], text=True))
+
+
+def switch(look):
+    current = control('status')
+    targets = settings(look)
+    if current.get('mode') != '10' or not targets.keys() <= current.keys():
+        raise ValueError('Start the current pathtraced build with tools/alice-look first.')
+    # The control endpoint reports the backend, but not the launch-only light style.
+    pid = str(current['pid'])
+    command = subprocess.check_output(['ps', '-ww', '-p', pid, '-o', 'command='], text=True)
+    flags = ' ' + command.strip().replace('--lighting=', '--lighting ') + ' '
+    if ' --ultra ' not in flags and ' --lighting wonderland ' not in flags:
+        raise ValueError('This session was not launched with --ultra or --lighting wonderland.')
+    # Pin both writes to the original session. Avoid resetting history for unchanged values.
+    for key, value in targets.items():
+        if current[key] != value:
+            reply = control('--pid', pid, 'set', key, value)
+            if reply.get(key) != value:
+                raise ValueError(f'Could not confirm {key}; check tools/alice-ctl status.')
+    print(f'{look}: local color {targets["r_ptLocalColor"]}, portrait {targets["r_ptPortrait"]}')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, epilog='Examples: docs/mac-lighting-presets.md')
+    parser.add_argument('look', nargs='?', choices=LOOKS, default=DEFAULT_LOOK,
+                        help='depth: distant moonlight; local: neutral base (default); classic: older indigo wash')
+    parser.add_argument('--compare', action='store_true', help='original Metal on left, selected look on right')
+    parser.add_argument('--map', dest='level', help='start a campaign level, e.g. wchess2, hedge2 or centipede2')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--live', action='store_true', help='only switch colors; requires a running Ultra or Looking Glass session with --control')
+    mode.add_argument('--dry-run', action='store_true', help='print the launch command without running it')
+    args = parser.parse_args()
+    if args.live and (args.compare or args.level is not None):
+        parser.error('--compare and --map are launch options, not live changes')
+    try:
+        if args.live:
+            return switch(args.look)
+        cmd = launch(args.look, args.compare, args.level)
+        if args.dry_run:
+            print(shlex.join(cmd))
+            return
+        if not (APP / 'Contents' / 'MacOS' / 'alice').is_file():
+            parser.error('Package the game with bash tools/package-mac.sh first.')
+        if subprocess.run(['pgrep', '-ix', 'alice'], stdout=subprocess.DEVNULL).returncode != 1:
+            parser.error('Quit Alice before launching or use --live in a Looking Glass session.')
+        subprocess.run(cmd, check=True)
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == '__main__':
+    main()

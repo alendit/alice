@@ -398,6 +398,9 @@ fileHandle_t FS_FOpenFileAppend( const char *qpath );
 fileHandle_t FS_FOpenTextFileWrite( const char *qpath );
 
 int FS_FOpenFileRead( const char *qpath, fileHandle_t *file, qboolean uniqueFILE, qboolean quiet );
+#ifdef __APPLE__
+int FS_CompareFTX( const char *name, fileHandle_t *file, int *overridden );
+#endif
 // if uniqueFILE is true, then a new FILE will be fopened even if the file
 // is found in an already open pak file.  If uniqueFILE is false, you must call
 // FS_FCloseFile instead of fclose, otherwise the pak FILE would be improperly closed

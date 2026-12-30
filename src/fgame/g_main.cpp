@@ -128,6 +128,12 @@ void G_ShutdownGame( void ) {
 		gi.WidgetPrintf( "aliceDialog", "*cleartext" );
 
 		level.CleanUp();
+#ifdef __EMSCRIPTEN__
+		// The resident module keeps these owners, but the server frees
+		// their TAG_GAME allocations immediately after Shutdown.
+		dialogText.ClearEntries();
+		program.FreeData();
+#endif
 
 		L_ShutdownEvents();
 

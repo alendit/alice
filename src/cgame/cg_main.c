@@ -169,6 +169,11 @@ Called before every level change or subsystem restart
 =================
 */
 void CG_Shutdown( void ) {
+#ifdef __EMSCRIPTEN__
+	// Side modules persist. Drop references to the outgoing level's
+	// emitters and TIKI handles before the host frees TAG_CGAME.
+	CG_FlushCommandManager();
+#endif
 	L_ShutdownEvents();
 	// some mods may need to do cleanup work here,
 	// like closing files or archiving session data

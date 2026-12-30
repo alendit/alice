@@ -1,5 +1,7 @@
+#ifdef _WIN32
 #include <windows.h>
 
+#endif
 extern "C" {
 #include "q_shared.h"
 #include "qcommon.h"
@@ -224,7 +226,11 @@ void TIKI_Error( const char *fmt, ... ) {
 	va_end( argptr );
 
 	if ( developer && developer->integer >= 2 ) {
+#ifdef _WIN32
 		MessageBox( NULL, text, "TIKI_Error.", MB_OK );
+#else
+		Com_Printf("%s\n", text);
+#endif
 		return;
 	}
 

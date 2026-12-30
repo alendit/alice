@@ -20,3 +20,32 @@ src/win32/qe3.ico
 
 # copied from the VorpalFix paks, see paks/make_release_pk3.bat
 paks/**/*.tga
+
+# Local builds, toolchains and generated data
+/build*/
+/cmake-build-*/
+__pycache__/
+*.pyc
+node_modules/
+/.emsdk/
+.DS_Store
+
+# Local game data, saves, models and working files. Never distribute these.
+/base/
+/game/
+*.pk3
+*.7z
+*.zip
+*.sav
+*.ssv
+*.tga
+*.ftx
+*.pth
+*.pt
+*.safetensors
+*.onnx
+/*.db*
+/*.sqlite*
+/prompt.txt
+.env
+.env.*

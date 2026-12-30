@@ -8381,7 +8381,9 @@ SpinningPlant::SpinningPlant() {
 	spinner_model = NULL;
 	spinner_clip = NULL;
 
-	PostEvent( EV_SpinningPlant_GetClip, 0 );
+	if ( !LoadingSavegame ) {
+		PostEvent( EV_SpinningPlant_GetClip, 0 );
+	}
 }
 
 void SpinningPlant::GetClip( Event *ev ) {
@@ -10918,7 +10920,9 @@ void Actor::GetStateAnims( Container<const char *> *c ) {
 MonsterStart::MonsterStart() {
 	groupleader = NULL;
 	groupnext = NULL;
-	PostEvent( EV_MonsterStart_Setup, -5.0f );
+	if ( !LoadingSavegame ) {
+		PostEvent( EV_MonsterStart_Setup, -5.0f );
+	}
 }
 
 void Actor::EyebeamAttack( Event *ev ) {

@@ -154,7 +154,7 @@ cvar_t	*r_lightcoronasize;
 cvar_t	*r_useglfog;
 cvar_t	*r_debuglines_depthmask;
 cvar_t	*r_skelsubdivision;
-cvar_t	*fps;
+extern cvar_t	*fps;
 cvar_t	*r_toggle;
 
 void ( APIENTRY * qglMultiTexCoord2fARB )( GLenum texture, GLfloat s, GLfloat t );
@@ -343,7 +343,7 @@ void R_TakeScreenshot( int x, int y, int width, int height, char *fileName ) {
 	byte		*buffer;
 	int			i, c, temp;
 
-	buffer = ri.Hunk_AllocateTempMemory(glConfig.vidWidth*glConfig.vidHeight*3+18);
+	buffer = ri.Hunk_AllocateTempMemory(width*height*3+18);
 
 	memset (buffer, 0, 18);
 	buffer[2] = 2;		// uncompressed type
@@ -365,7 +365,7 @@ void R_TakeScreenshot( int x, int y, int width, int height, char *fileName ) {
 
 	// gamma correct
 	if ( ( tr.overbrightBits > 0 ) && glConfig.deviceSupportsGamma ) {
-		R_GammaCorrect( buffer + 18, glConfig.vidWidth * glConfig.vidHeight * 3 );
+		R_GammaCorrect( buffer + 18, width * height * 3 );
 	}
 
 	ri.FS_WriteFile( fileName, buffer, c );
@@ -617,12 +617,22 @@ void R_ScreenShot_f (void) {
 		lastNumber++;
 	}
 
+#ifdef __EMSCRIPTEN__
+	// WebGPU readbacks finish after the frame, never block the game thread.
+	extern void WebScreenshot(const char *, int, int);
+	WebScreenshot(checkname, width, height);
+	return;
+#endif
 	if ( width && height ) {
 		R_SepiaScreenShot( checkname, width, height );
 		return;
 	}
 
+#ifdef __APPLE__
+	R_TakeScreenshot( 0, 0, glConfig.vidWidth * (1 + aliceCompare), glConfig.vidHeight, checkname );
+#else
 	R_TakeScreenshot( 0, 0, glConfig.vidWidth, glConfig.vidHeight, checkname );
+#endif
 
 	if ( !silent ) {
 		Com_sprintf( tempStr, sizeof( tempStr ), "centerprint \"Wrote %s\"\n", checkname );
@@ -866,7 +876,11 @@ void R_Register( void )
 	r_supersample = ri.Cvar_Get( "r_supersample", "1", CVAR_ARCHIVE | CVAR_LATCH );
 	r_overBrightBits = ri.Cvar_Get( "r_overBrightBits", "0", CVAR_ARCHIVE | CVAR_LATCH );
 	r_ignorehwgamma = ri.Cvar_Get( "r_ignorehwgamma", "0", CVAR_ARCHIVE | CVAR_LATCH );
+#ifdef __APPLE__
+	r_mode = ri.Cvar_Get( "r_mode", "3", CVAR_ARCHIVE | CVAR_LATCH );
+#else
 	r_mode = ri.Cvar_Get( "r_mode", "0", CVAR_ARCHIVE | CVAR_LATCH );
+#endif
 	r_fullscreen = ri.Cvar_Get( "r_fullscreen", "0", CVAR_ARCHIVE | CVAR_LATCH );
 	r_noborder = ri.Cvar_Get( "r_noborder", "0", CVAR_ARCHIVE | CVAR_LATCH );
 	r_customwidth = ri.Cvar_Get( "r_customwidth", "1280", CVAR_ARCHIVE | CVAR_LATCH );
@@ -1219,7 +1233,7 @@ void R_Init( void ) {
 
 	Swap_Init();
 
-	if ( (int)tess.xyz & 15 ) {
+	if ( (size_t)tess.xyz & 15 ) {
 		Com_Printf( "WARNING: tess.xyz not 16 byte aligned\n" );
 	}
 	memset( tess.constantColor255, 255, sizeof( tess.constantColor255 ) );

@@ -1715,7 +1715,7 @@ void UI_EditScript_f( void ) {
 	s = Info_ValueForKey( info, "mapname" );
 	mapname = s;
 	if ( strchr( s, '$' ) ) {
-		mapname[strchr( s, '$' ) - s] = 0;
+		mapname[(int)(strchr( s, '$' ) - s)] = 0;
 	}
 
 	if ( mapname == "" ) {
@@ -1863,7 +1863,11 @@ void UI_DoIntro_f( void ) {
 	wait = 0;
 	switch ( intro_stage.stage ) {
 	case 0:
+#if !defined(__APPLE__) && !defined(__EMSCRIPTEN__)
+		// The Mac port has no external splash. Proceed to the legal plate
+		// instead of showing an empty window for five seconds.
 		wait = 5000;
+#endif
 		break;
 
 	case 1:

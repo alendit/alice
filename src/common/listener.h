@@ -155,6 +155,9 @@ void L_ProcessPendingEvents( void );
 void L_InitEvents( void );
 void L_ShutdownEvents( void );
 }
+#else
+void L_ProcessPendingEvents( void );
+void L_InitEvents( void );
 #endif
 
 class Listener;
@@ -263,7 +266,7 @@ public:
 	void         AddTokens( int argc, const char **argv );
 	void         AddString( const char *text );
 	void         AddString( str &text );
-	void         AddVector( Vector &vec );
+	void         AddVector( Vector vec );
 	int          GetLineNumber( void );
 
 	void          SetSourceObject( Listener *source );
@@ -372,7 +375,7 @@ inline void Event::AddInteger( int val ) {
 	data->AddObject( var );
 }
 
-inline void Event::AddVector( Vector &vec ) {
+inline void Event::AddVector( Vector vec ) {
 	if ( !data ) {
 		data = new Container<EventVar>;
 		data->Resize( 1 );

@@ -1,6 +1,11 @@
 // tr_map.c
 
 #include "tr_local.h"
+#ifdef __APPLE__
+#include "metal.h"
+#elif defined(__EMSCRIPTEN__)
+#include "../web/scene.h"
+#endif
 
 /*
 
@@ -13,6 +18,7 @@ void RE_LoadWorldMap( const char *name );
 */
 
 static	world_t		s_worldData;
+static float patchError;
 
 int			c_subdivisions;
 int			c_gridVerts;
@@ -416,7 +422,7 @@ static void ParseFace( dsurface_t *ds, drawVert_t *verts, msurface_t *surf, int 
 	numIndexes = LittleLong( ds->numIndexes );
 
 	// create the srfSurfaceFace_t
-	sfaceSize = ( int ) &((srfSurfaceFace_t *)0)->points[numPoints];
+	sfaceSize = (int)(offsetof(srfSurfaceFace_t,points) + sizeof(((srfSurfaceFace_t *)0)->points[0]) * numPoints);
 	ofsIndexes = sfaceSize;
 	sfaceSize += sizeof( int ) * numIndexes;
 
@@ -515,11 +521,11 @@ static void ParseMesh ( dsurface_t *ds, drawVert_t *verts, msurface_t *surf ) {
 
 	CL_UpdateLoadingScreen();
 
-	// pre-tesseleate
+	// Preserve each authored tolerance multiplier and the engine's patch stitching.
 	if ( LittleFloat( &ds->subdivisions ) ) {
-		grid = R_SubdividePatchToGrid( width, height, r_subdivisions->value * 0.25 * LittleFloat( &ds->subdivisions ), points );
+		grid = R_SubdividePatchToGrid( width, height, patchError * 0.25 * LittleFloat( &ds->subdivisions ), points );
 	} else {
-		grid = R_SubdividePatchToGrid( width, height, surf->shader->subdivisions ? r_subdivisions->value * 0.25 * surf->shader->subdivisions : r_subdivisions->value, points );
+		grid = R_SubdividePatchToGrid( width, height, surf->shader->subdivisions ? patchError * 0.25 * surf->shader->subdivisions : patchError, points );
 	}
 	surf->data = (surfaceType_t *)grid;
 
@@ -1311,6 +1317,10 @@ static	void R_LoadSurfaces( gamelump_t *surfs, gamelump_t *verts, gamelump_t *in
 	int			numVerts, numIndexes;
 	int			i;
 
+	patchError = r_subdivisions->value;
+#ifdef __APPLE__
+	patchError = AliceMapGeometry( patchError );
+#endif
 	numFaces = 0;
 	numMeshes = 0;
 	numTriSurfs = 0;
@@ -1370,6 +1380,34 @@ static	void R_LoadSurfaces( gamelump_t *surfs, gamelump_t *verts, gamelump_t *in
 	R_StitchAllPatches();
 
 	R_FixSharedVertexLodError();
+
+#ifdef __APPLE__
+	if ( aliceCompare && numMeshes && patchError != r_subdivisions->value ) {
+		// Run the original patch pipeline, including seam stitching and LOD
+		// propagation, on a separate surface table. Non-grids remain shared.
+		msurface_t *configured = s_worldData.surfaces;
+		msurface_t *original = ri.Malloc( count * sizeof(*original) );
+		float tolerance = patchError;
+		Com_Memcpy( original, configured, count * sizeof(*original) );
+		patchError = r_subdivisions->value;
+		in = surfs->buffer;
+		for ( i = 0; i < count; ++i ) {
+			if ( *configured[i].data == SF_GRID ) ParseMesh( &in[i], dv, &original[i] );
+		}
+		s_worldData.surfaces = original;
+		R_StitchAllPatches();
+		R_FixSharedVertexLodError();
+		s_worldData.surfaces = configured;
+		for ( i = 0; i < count; ++i ) {
+			if ( *configured[i].data == SF_GRID ) {
+				((srfGridMesh_t *)configured[i].data)->original = (srfGridMesh_t *)original[i].data;
+			}
+		}
+		ri.Printf( PRINT_ALL, "Comparison: original patch error %g, configured %g\n", patchError, tolerance );
+		patchError = tolerance;
+		ri.Free( original );
+	}
+#endif
 
 	ri.Printf( PRINT_ALL, "...loaded %d faces, %i meshes, %i trisurfs, %i flares\n",
 		numFaces, numMeshes, numTriSurfs, numFlares );
@@ -1942,6 +1980,15 @@ void RE_LoadWorldMap( const char *name ) {
 	tr.world = &s_worldData;
 
 	R_Sphere_InitLights();
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
+	R_LoadLump( h, &header.lumps[ LUMP_LIGHTDEFS ], &lump );
+#ifdef __EMSCRIPTEN__
+	WebWorld( lump.buffer, lump.length );
+#else
+	AliceSceneReset( lump.buffer, lump.length );
+#endif
+	R_FreeLump( &lump );
+#endif
 
 	ri.FS_FCloseFile( h );
 

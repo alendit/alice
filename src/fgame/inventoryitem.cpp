@@ -436,7 +436,7 @@ WeaponPickup::WeaponPickup() {
 	poweruptimer = 0;
 	pickupmodel = NULL;
 
-	if ( !ent ) {
+	if ( !ent && !LoadingSavegame ) {
 		PostEvent( EV_WeaponPickup_SetWeaponModel, FRAMETIME );
 	}
 }

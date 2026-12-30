@@ -652,7 +652,7 @@ void RB_CalcColorFromOneMinusEntity( unsigned char *dstColors )
 {
 	int	i;
 	int *pColors = ( int * ) dstColors;
-	unsigned char invModulate[3];
+	unsigned char invModulate[4];
 	int c;
 
 	if ( !backEnd.currentEntity )
@@ -2008,10 +2008,14 @@ void RB_SkelMesh( skelSurface_t *surf ) {
 }
 
 long myftol( float f ) {
+#ifdef _WIN32
 	static int tmp;
 	__asm fld f
 	__asm fistp tmp
 	__asm mov eax, tmp
+#else
+	return lrintf(f);
+#endif
 }
 
 /*

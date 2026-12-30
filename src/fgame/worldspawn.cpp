@@ -523,7 +523,7 @@ void World::SetLavaAlpha( Event *ev ) {
 	level.lava_alpha = ev->GetFloat( 1 );
 }
 
-TargetList *World::GetTargetList( str &targetname, qboolean createnew ) {
+TargetList *World::GetTargetList( str targetname, qboolean createnew ) {
 	TargetList *targetlist;
 	int         i;
 
@@ -556,7 +556,7 @@ void World::RemoveTargetEntity( str &targetname, Entity *ent ) {
 	targetlist->RemoveEntity( ent );
 }
 
-Entity *World::GetNextEntity( str &targetname, Entity *ent ) {
+Entity *World::GetNextEntity( str targetname, Entity *ent ) {
 	TargetList *targetlist;
 
 	targetlist = GetTargetList( targetname );

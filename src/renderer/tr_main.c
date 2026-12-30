@@ -173,6 +173,9 @@ int R_CullLocalBoxOffset (vec3_t offset, vec3_t bounds[2]) {
 	int			anyBack;
 	int			front, back;
 
+#ifdef __APPLE__
+    if (aliceRaySubmission) return CULL_IN;
+#endif
 	if ( r_nocull->integer ) {
 		return CULL_CLIP;
 	}
@@ -263,6 +266,9 @@ int R_CullPointAndRadius( vec3_t pt, float radius )
 	cplane_t	*frust;
 	qboolean mightBeClipped = qfalse;
 
+#ifdef __APPLE__
+    if (aliceRaySubmission) return CULL_IN;
+#endif
 	if ( r_nocull->integer ) {
 		return CULL_CLIP;
 	}
@@ -1119,7 +1125,13 @@ qsort replacement
 
 =================
 */
-#define	SWAP_DRAW_SURF(a,b) temp=((int *)a)[0];((int *)a)[0]=((int *)b)[0];((int *)b)[0]=temp; temp=((int *)a)[1];((int *)a)[1]=((int *)b)[1];((int *)b)[1]=temp;
+// A surface contains a pointer; it is not two 32-bit words on LP64.
+static void SwapDrawSurf( void *left, void *right ) {
+	drawSurf_t *a = (drawSurf_t *)left, *b = (drawSurf_t *)right;
+	drawSurf_t tmp = *a;
+	*a = *b;
+	*b = tmp;
+}
 
 /* this parameter defines the cutoff between using quick sort and
    insertion sort for arrays; arrays with lengths shorter or equal to the
@@ -1129,7 +1141,6 @@ qsort replacement
 
 static void shortsort( drawSurf_t *lo, drawSurf_t *hi ) {
     drawSurf_t	*p, *max;
-	int			temp;
 
     while (hi > lo) {
         max = lo;
@@ -1138,7 +1149,7 @@ static void shortsort( drawSurf_t *lo, drawSurf_t *hi ) {
                 max = p;
             }
         }
-        SWAP_DRAW_SURF(max, hi);
+        SwapDrawSurf(max, hi);
         hi--;
     }
 }
@@ -1160,11 +1171,10 @@ void qsortFast (
     unsigned size;              /* size of the sub-array */
     char *lostk[30], *histk[30];
     int stkptr;                 /* stack for saving sub-array to be processed */
-	int	temp;
 
-	if ( sizeof(drawSurf_t) != 8 ) {
-		ri.Error( ERR_DROP, "change SWAP_DRAW_SURF macro" );
-	}
+    if (width != sizeof(drawSurf_t)) {
+        ri.Error( ERR_DROP, "invalid drawSurf_t sort stride" );
+    }
 
     /* Note: the number of stack entries required is no more than
        1 + log2(size), so 30 is sufficient for any array */
@@ -1199,7 +1209,7 @@ recurse:
            performance. */
 
         mid = lo + (size / 2) * width;      /* find middle element */
-        SWAP_DRAW_SURF(mid, lo);               /* swap it to beginning of array */
+        SwapDrawSurf(mid, lo);               /* swap it to beginning of array */
 
         /* We now wish to partition the array into three pieces, one
            consisiting of elements <= partition element, one of elements
@@ -1240,7 +1250,7 @@ recurse:
                A[loguy] > A[lo], A[higuy] < A[lo],
                loguy < hi, highy > lo */
 
-            SWAP_DRAW_SURF(loguy, higuy);
+            SwapDrawSurf(loguy, higuy);
 
             /* A[loguy] < A[lo], A[higuy] > A[lo]; so condition at top
                of loop is re-established */
@@ -1254,7 +1264,7 @@ recurse:
                A[i] <= A[lo] for lo <= i <= higuy,
                A[i] = A[lo] for higuy < i < loguy */
 
-        SWAP_DRAW_SURF(lo, higuy);     /* put partition element in place */
+        SwapDrawSurf(lo, higuy);     /* put partition element in place */
 
         /* OK, now we have the following:
               A[i] >= A[higuy] for loguy <= i <= hi,
@@ -1314,6 +1324,12 @@ void R_AddDrawSurf( surfaceType_t *surface, shader_t *shader,
 				   int fogIndex, int dlightMap ) {
 	int			index;
 
+#ifdef __APPLE__
+    if (aliceRaySubmission) {
+        AliceQueueSurface(surface,shader);
+        return;
+    }
+#endif
 	// instead of checking for overflow, we just mask the index
 	// so it wraps around
 	index = tr.refdef.numDrawSurfs & DRAWSURF_MASK;
@@ -1426,6 +1442,10 @@ void R_AddEntitySurfaces (void) {
 		  tr.currentEntityNum++ ) {
 		ent = tr.currentEntity = &tr.refdef.entities[tr.currentEntityNum];
 
+#ifdef __APPLE__
+        int before=tr.refdef.numDrawSurfs;
+        ent->rayCandidate=qfalse;
+#endif
 		ent->needDlights = qfalse;
 
 		// preshift the value we are going to OR into the drawsurf sort
@@ -1525,7 +1545,15 @@ void R_AddEntitySurfaces (void) {
 		default:
 			ri.Error( ERR_DROP, "R_AddEntitySurfaces: Bad reType" );
 		}
+#ifdef __APPLE__
+        if (ent->e.reType==RT_MODEL && tr.currentModel && before==tr.refdef.numDrawSurfs &&
+            (tr.currentModel->type==MOD_TIKI || tr.currentModel->type==MOD_MESH)) ent->rayCandidate=qtrue;
+#endif
 	}
+#ifdef __APPLE__
+    // Visible poses have first claim on the skeleton cache.
+    AliceQueueCulledModels();
+#endif
 }
 
 void R_AddSpriteSurfaces( void ) {
@@ -1680,6 +1708,14 @@ void R_RenderView (viewParms_t *parms) {
 	tr.viewCount++;
 
 	tr.viewParms = *parms;
+#ifdef __APPLE__
+    tr.viewParms.raySurfaces=backEndData[tr.smpFrame]->raySurfaces+backEndData[tr.smpFrame]->rayUsed;
+    tr.viewParms.numRaySurfaces=0;
+#endif
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
+    // The sky flag is no longer live when the deferred command is executed.
+    tr.viewParms.isSkyView=tr.skyRendering;
+#endif
 	tr.viewParms.frameSceneNum = tr.frameSceneNum;
 	tr.viewParms.frameCount = tr.frameCount;
 

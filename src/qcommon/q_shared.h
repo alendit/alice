@@ -46,8 +46,17 @@
 
 #define	QDECL	__cdecl
 
+#ifdef _WIN32
 #define	CPUSTRING	"win-x86"
 #define	PATH_SEP '\\'
+#else
+#ifdef __EMSCRIPTEN__
+#define CPUSTRING "web-wasm32"
+#else
+#define CPUSTRING "macos-arm64"
+#endif
+#define PATH_SEP '/'
+#endif
 
 #define	BASEGAME			"base"
 

@@ -361,14 +361,14 @@ static void SV_AddEntitiesVisibleFromPoint( vec3_t origin, clientSnapshot_t *fra
 
 		// broadcast entities are always sent
 		if ( ( ent->svflags & SVF_BROADCAST ) || ( ent->svflags & SVF_SENDONCE ) ) {
-			SV_AddEntToSnapshot( svEnt, ent, eNums, ( qboolean )portal, sky );
+			SV_AddEntToSnapshot( svEnt, ent, eNums, portal ? qtrue : qfalse, sky );
 			continue;
 		}
 
 		if ( parent ) {
 			svParent = SV_SvEntityForGentity( parent );
 			if ( svParent->snapshotCounter == sv.snapshotCounter ) {
-				SV_AddEntToSnapshot( svEnt, ent, eNums, ( qboolean )portal, sky );
+				SV_AddEntToSnapshot( svEnt, ent, eNums, portal ? qtrue : qfalse, sky );
 				continue;
 			}
 			pvsEnt = svParent;
@@ -381,7 +381,7 @@ static void SV_AddEntitiesVisibleFromPoint( vec3_t origin, clientSnapshot_t *fra
 		}
 
 		if ( ent->s.loopSound && ent->s.loopSoundMinDist == LEVEL_WIDE_MIN_DIST ) {
-			SV_AddEntToSnapshot( svEnt, ent, eNums, ( qboolean )portal, sky );
+			SV_AddEntToSnapshot( svEnt, ent, eNums, portal ? qtrue : qfalse, sky );
 			continue;
 		}
 
@@ -447,7 +447,7 @@ static void SV_AddEntitiesVisibleFromPoint( vec3_t origin, clientSnapshot_t *fra
 		}
 
 		// add it
-		SV_AddEntToSnapshot( svEnt, ent, eNums, ( qboolean )portal, sky );
+		SV_AddEntToSnapshot( svEnt, ent, eNums, portal ? qtrue : qfalse, sky );
 
 		// if its a portal entity, add everything visible from its camera position
 		if ( ent->svflags & SVF_PORTAL ) {

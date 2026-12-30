@@ -1653,6 +1653,58 @@ void PM_UpdateViewAngles( playerState_t *ps, const usercmd_t *cmd ) {
 	}
 }
 
+// Only use stationary world contacts for the extra crevice check. A wall
+// sloping away below us, or a surface meant for sliding, isn't support.
+static qboolean PM_CreviceSurface( const trace_t *trace ) {
+	return trace->entityNum == ENTITYNUM_WORLD && trace->fraction == 0 && !trace->startsolid &&
+		trace->plane.normal[2] >= 0 && !( trace->surfaceFlags & ( SURF_SLIDE | SURF_SLICK ) );
+}
+
+static qboolean PM_CreviceContact( const vec3_t dir, vec3_t normal ) {
+	vec3_t end;
+	trace_t trace;
+
+	VectorAdd( pm->ps->origin, dir, end );
+	pm->trace( &trace, pm->ps->origin, pm->mins, pm->maxs, end, pm->ps->clientNum, pm->tracemask, qtrue );
+	if ( !PM_CreviceSurface( &trace ) || DotProduct( dir, trace.plane.normal ) >= 0 ) {
+		return qfalse;
+	}
+	VectorCopy( trace.plane.normal, normal );
+	return qtrue;
+}
+
+static qboolean PM_TrappedOnSlope( const trace_t *slope ) {
+	vec3_t downhill, contour, wall, alongWall, other;
+	float side;
+
+	if ( pm->ps->pm_type != PM_NORMAL || pm->waterlevel > 1 || pm->ps->gravity <= 0 ||
+		( pm->ps->pm_flags & ( PMF_FROZEN | PMF_NO_MOVE | PMF_LEGS_LIFTED |
+			PMF_NO_GRAVITY | PMF_THERMAL | PMF_TIME_WATERJUMP ) ) ||
+		!PM_CreviceSurface( slope ) || slope->plane.normal[2] <= 0 ) {
+		return qfalse;
+	}
+
+	// To descend we must move horizontally out from the slope. A directly
+	// opposing face closes a V-shaped gap; an oblique one leaves a side exit.
+	VectorSet( downhill, slope->plane.normal[0], slope->plane.normal[1], 0 );
+	if ( !PM_CreviceContact( downhill, wall ) ) {
+		return qfalse;
+	}
+	VectorSet( contour, -downhill[1], downhill[0], 0 );
+	side = DotProduct( contour, wall );
+	if ( side == 0 ) {
+		return qtrue;
+	}
+
+	// The remaining exits lie between the wall tangent and the contour in
+	// that direction. A third face must block both, not just the tangent.
+	VectorSet( alongWall, wall[1], -wall[0], 0 );
+	if ( side < 0 ) {
+		VectorNegate( alongWall, alongWall );
+	}
+	return PM_CreviceContact( alongWall, other ) && side * DotProduct( contour, other ) <= 0;
+}
+
 /*
 =============
 PM_GroundTrace
@@ -1709,7 +1761,7 @@ void PM_GroundTrace( void ) {
 		vec3_t  oldvel;
 		vec3_t  oldorg;
 		trace_t floorTrace;
-		float   d;
+		qboolean canSlide;
 
 		if ( pm->debugLevel ) {
 			Com_Printf( "%i:steep\n", c_pmove );
@@ -1722,8 +1774,13 @@ void PM_GroundTrace( void ) {
 		VectorSet( pm->ps->velocity, 0, 0, -1 / pml.frametime );
 		PM_SlideMove( qfalse );
 
-		d = VectorLength( pm->ps->velocity );
-		if ( d > ( 0.1f / pml.frametime ) ) {
+		// The slide probe can exhaust its bumps without moving and still
+		// have velocity left. Verify support before allowing a jump here.
+		canSlide = VectorLength( pm->ps->velocity ) > ( 0.1f / pml.frametime );
+		if ( canSlide && VectorCompare( oldorg, pm->ps->origin ) && PM_TrappedOnSlope( &trace ) ) {
+			canSlide = qfalse;
+		}
+		if ( canSlide ) {
 			VectorCopy( pm->ps->origin, point );
 			point[2] -= 0.25;
 			pm->trace( &floorTrace, pm->ps->origin, pm->mins, pm->maxs, point, pm->ps->clientNum, pm->tracemask, qtrue );
@@ -1737,7 +1794,7 @@ void PM_GroundTrace( void ) {
 		}
 		VectorCopy( oldvel, pm->ps->velocity );
 
-		if ( d > ( 0.1f / pml.frametime ) ) {
+		if ( canSlide ) {
 			pm->ps->groundEntityNum = ENTITYNUM_NONE;
 			pml.groundPlane = qtrue;
 			pml.walking = qfalse;

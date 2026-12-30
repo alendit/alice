@@ -1607,7 +1607,7 @@ void Entity::setModel( const char *mdl ) {
 		} else {
 			ProcessInitCommands( edict->s.modelindex, qtrue );
 		}
-	} else if ( strstr( mdl, ".spr" ) ) {
+	} else if ( strstr( temp.c_str(), ".spr" ) ) {
 		edict->s.eType = ET_SPRITE;
 	}
 

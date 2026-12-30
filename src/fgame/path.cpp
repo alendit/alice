@@ -7,7 +7,7 @@
 //
 
 #include "g_local.h"
-#include "path.h"
+#include "navigate.h" // defines PathNode and includes path.h before PathFinder templates
 #include "debuglines.h"
 
 Path::Path() {

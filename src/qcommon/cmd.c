@@ -385,14 +385,14 @@ char *Cmd_CompleteCommandByNumber( const char *partial, int number ) {
 		return NULL;
 
 	for (cmd=cmd_functions ; cmd ; cmd=cmd->next)
-		if (!strncmp (partial,cmd->name, len))
+		if (!Q_stricmpn (partial,cmd->name, len))
 		{
 			if (!number)
 				return cmd->name;
 			number--;
 		}
 	for (a=cmd_alias ; a ; a=a->next)
-		if (!strncmp (partial, a->name, len))
+		if (!Q_stricmpn (partial, a->name, len))
 		{
 			if (!number)
 				return a->name;

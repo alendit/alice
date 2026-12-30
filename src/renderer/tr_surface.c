@@ -843,6 +843,9 @@ void RB_SurfaceGrid( srfGridMesh_t *cv ) {
 	qboolean	needsNormal;
 
 	dlightBits = cv->dlightBits[backEnd.smpFrame];
+#ifdef __APPLE__
+	if ( cv->original && AliceOriginalView() ) cv = cv->original;
+#endif
 	tess.dlightBits |= dlightBits;
 	if ( tess.shader->surfaceFlags & ( SURF_NODLIGHT | SURF_SKY ) ) {
 		tess.dlightBits = 0;

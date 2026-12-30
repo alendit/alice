@@ -381,7 +381,7 @@ inline void Archiver::CheckWrite( void ) {
 }
 
 inline size_t Archiver::ReadSize( void ) {
-	size_t s;
+	unsigned int s; // Disk format uses Win32 sizes, including string lengths.
 
 	s = 0;
 	if ( !fileerror ) {
@@ -407,7 +407,12 @@ inline void Archiver::CheckSize( int type, size_t size ) {
 }
 
 inline void Archiver::WriteSize( size_t size ) {
-	gi.FS_Write( &size, sizeof( size ), file );
+	unsigned int diskSize = (unsigned int)size;
+	if ( diskSize != size ) {
+		FileError( "Archive object too large." );
+		return;
+	}
+	gi.FS_Write( &diskSize, sizeof( diskSize ), file );
 }
 
 inline int Archiver::ReadType( void ) {
@@ -600,7 +605,7 @@ void Archiver::ArchiveSafePointer( SafePtrBase *ptr ) {
 	if ( archivemode == ARCHIVE_READ ) {
 		pointer_fixup_t *fixup;
 
-		ArchiveData( ARC_SafePointer, &index, sizeof( &index ) );
+		ArchiveData( ARC_SafePointer, &index, sizeof( index ) );
 
 		//
 		// see if the variable was NULL
