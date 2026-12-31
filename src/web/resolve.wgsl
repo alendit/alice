@@ -229,11 +229,23 @@ fn track(p:vec2i,t:Tri,relative:vec3f)->Track {
 }
 fn stablePaint(r:Track,c:vec3f,key:u32)->vec3f {
   let at=r.at;
-  if (r.id==0u || r.motion<.01 || any(at<vec2f(1)) || any(at>=vec2f(cam.film.xy)-2.)) {return c;}
+  if (r.id==0u || any(at<vec2f(1)) || any(at>=vec2f(cam.film.xy)-2.)) {return c;}
+  let onMap=r.id<=cam.world.x;
+  if (r.motion<.01) {
+    // Ease back to current paint on stop. Keep less than half the history
+    // so the last 8-bit step rounds back to the current value.
+    if (!onMap) {return c;}
+    let t=textureLoad(prior,vec2i(round(at)),0);
+    if ((t.y>>11u)!=r.id || (t.y&2047u)!=key) {return c;}
+    return mix(c,unpack4x8unorm(t.x).rgb,.42);
+  }
   let wx=cubic(fract(at.x));let wy=cubic(fract(at.y));var sum=vec3f(0);
   for (var y=0;y<4;y++) { for (var x=0;x<4;x++) {
     let t=textureLoad(prior,vec2i(at)+vec2i(x-1,y-1),0);
-    if ((t.y&2047u)!=key || abs(unpack2x16float(t.w).y-r.range)>r.tol) {return c;}
+    // At grazing angles even adjacent pixels on the same static triangle
+    // can span a large depth range. Only other taps need the range test.
+    let sameFace=onMap && (t.y>>11u)==r.id;
+    if ((t.y&2047u)!=key || (!sameFace && abs(unpack2x16float(t.w).y-r.range)>r.tol)) {return c;}
     sum+=unpack4x8unorm(t.x).rgb*wx[x]*wy[y];
   }}
   return saturate(c+.70*clamp(sum-c,vec3f(-.10),vec3f(.10)));
