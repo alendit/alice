@@ -139,12 +139,6 @@ fn bounceSurface(h:Hit,t:Tri,p:vec3f,d:vec3f)->Surface {
   if (frame.depth>0.) {field=tileColor(image,uv,2u).xyz;}
   return finishMaterial(t,s,uv,tex,mat,1.,0.,frame,field,2.,vec2f(64),vec4f(0),vec2f(p.x+p.z,p.y)/1024.);
 }
-struct Previous {p:vec3f,id:u32};
-fn oldSurface(t:Tri,bc:vec2f,p:vec3f)->Previous {
-  if (t.ordinal<cam.world.x) {return Previous(p,t.ordinal+1u);}
-  let i=3u*t.ordinal;let a=attrs[i];
-  return Previous(a.prev+(attrs[i+1u].prev-a.prev)*bc.x+(attrs[i+2u].prev-a.prev)*bc.y,a.prior);
-}
 struct VirtualHit {p:vec3f,key:u32,prior:u32,dist:f32};
 var<private> reflection:VirtualHit;
 // Move the secondary endpoint in the mirror's previous plane, not in
@@ -243,7 +237,7 @@ fn walk(initial:Surface,xi:vec3f,lightPhase:f32,old:vec3f,exposed:bool)->Energy 
 // a player standing inside a lamp never sees an all-screen coloured wash.
 @compute @workgroup_size(8,8) fn scatterAir(@builtin(global_invocation_id) id:vec3u) {
   let size=textureDimensions(airOut);if (any(id.xy>=size)) {return;}
-  let q=vec2u((vec2f(id.xy)+.5)*vec2f(cam.film.xy)/vec2f(size));
+  let q=vec2u(rayPixel(vec2f(id.xy),size));
   let v=textureLoad(positions,q,0).xyz;let stop=length(v);let d=unit(v);var air=vec3f(0);
   for (var j=0u;j<cam.extras.x;j++) {
     let a=cam.accents[j];let delta=a.sphere.xyz-cam.eye.xyz;let t=dot(d,delta);let r=a.sphere.w*.85;
@@ -294,12 +288,15 @@ fn lightChange(s:Surface,t:Tri)->f32 {
   return delta;
 }
 struct History {d:vec4f,s:vec4f,stats:vec4f,weight:vec2f,rough:f32,shadow:u32};
-fn reproject(s:Surface,t:Tri,old:Previous)->History {
+fn reproject(s:Surface,t:Tri,old:Previous,pixel:vec2f)->History {
   var past=History();past.rough=s.rough;
   if (cam.film.w==0u || old.id==0u || (t.flags&32768u)!=0u || any(t.scroll!=vec2f(0))) {return past;}
   let dim=textureDimensions(lastHit);
   let clip=cam.previous*vec4f(old.p,1);if (clip.w<=0.) {return past;}
-  let at=(.5+vec2f(.5,-.5)*clip.xy/clip.w)*vec2f(dim)-.5;
+  // Project motion, not the half-float hit itself. With no motion we
+  // must return to the exact same sample, even on a distant surface.
+  let shift=(.5+vec2f(.5,-.5)*clip.xy/clip.w-project(s.p))*vec2f(cam.film.xy);
+  let at=rayCoord(pixel+shift,dim);
   var tol=clamp(2.5*clip.w/f32(dim.y),1.,8.);
   if (s.id<=cam.world.x) {tol=max(tol,min(.06*clip.w,tol/max(.05,abs(dot(s.ng,s.wo)))));}
   let f=fract(at);var best=.25;
@@ -323,7 +320,7 @@ fn virtualHistory(old:History,hit:VirtualHit,receiver:u32)->History {
   var past=old;past.s=vec4f(0);past.stats.y=0.;past.stats.w=0.;past.weight.y=0.;
   let dim=textureDimensions(lastHit);let clip=cam.previous*vec4f(hit.p,1);
   if (receiver==0u || hit.prior==0u || clip.w<=0.) {return past;}
-  let at=(.5+vec2f(.5,-.5)*clip.xy/clip.w)*vec2f(dim)-.5;let f=fract(at);
+  let at=rayCoord((.5+vec2f(.5,-.5)*clip.xy/clip.w)*vec2f(cam.film.xy),dim);let f=fract(at);
   for (var k=0;k<4;k++) {
     let b=vec2i(k&1,k>>1);let q=vec2i(floor(at))+b;
     if (any(q<vec2i(0)) || any(q>=vec2i(dim))) {continue;}
@@ -345,7 +342,7 @@ fn additionalDraw(p:vec2u,s:Surface,h:History,change:f32)->bool {
 }
 @compute @workgroup_size(8,8) fn integrate(@builtin(global_invocation_id) id:vec3u) {
   let size=textureDimensions(diffuseOut);if (any(id.xy>=size)) {return;}
-  let q=vec2u((vec2f(id.xy)+.5)*vec2f(cam.film.xy)/vec2f(size));
+  let q=vec2u(rayPixel(vec2f(id.xy),size));
   let pos=textureLoad(positions,q,0);let m=textureLoad(surfaces,q,0);
   if (m.x==0u || (tris[m.x-1u].flags&16384u)!=0u || (tris[m.x-1u].layers&UNLIT)!=0u) {
     textureStore(hitOut,id.xy,guideAt(pos,m,0.,0u));
@@ -357,7 +354,7 @@ fn additionalDraw(p:vec2u,s:Surface,h:History,change:f32)->bool {
   // Project fp16 position error back onto the correct triangle plane. Avoid
   // a depth-dependent bias (which makes distant props lose contact shadows).
   s.p+=s.ng*(dot(t.a-s.p,s.ng)-s.inset);
-  let prior=oldSurface(t,coordinates(t,s.p),s.p);var past=reproject(s,t,prior);
+  let prior=oldSurface(t,coordinates(t,s.p),s.p);var past=reproject(s,t,prior,vec2f(q)+.5);
   var change=lightChange(s,t);let split=(t.flags&6144u)!=0u;
   let samples=select(1u,2u,split || additionalDraw(id.xy,s,past,change));
   var diffuse=vec3f(0);var spec=vec3f(0);var hit=VirtualHit();var blocker=0u;
@@ -383,7 +380,11 @@ fn additionalDraw(p:vec2u,s:Surface,h:History,change:f32)->bool {
     _=visibility(s,t,l,false);blocker=key|select(0u,BLOCKED,posedBlocker);
     if (blocker!=past.shadow) {change=1.;}
   }
-  textureStore(hitOut,id.xy,guideAt(pos,m,select(hit.dist,-1.,blocker!=0u),select(hit.key,blocker,blocker!=0u)));
+  // Forward confirmed lighting changes to the display reconstruction too.
+  // Positive depth belongs to a reflected hit and must not be overwritten.
+  let event=blocker!=0u || (hit.key==0u && change>0.);
+  let depth=select(hit.dist,-1.-change,event);
+  textureStore(hitOut,id.xy,guideAt(pos,m,depth,select(hit.key,blocker,blocker!=0u)));
   if (hit.key!=0u && cam.film.w!=0u) {past=virtualHistory(past,hit,prior.id);}
   let l=vec2f(energy(diffuse),energy(spec));let denom=max(past.weight,vec2f(.001));
   let d=past.d/denom.x;let sp=past.s/denom.y;let old=past.stats/denom.xyxy;

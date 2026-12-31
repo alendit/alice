@@ -86,7 +86,7 @@ fn filmic(c:vec3f)->vec3f {
 }
 @fragment fn develop(@builtin(position) pos:vec4f)->@location(0) vec4f {
   let p=vec2i(pos.xy);let uv=pos.xy/vec2f(textureDimensions(film));let stop=length(textureLoad(positions,p,0).xyz);
-  let c=textureLoad(film,p,0).rgb;let size=vec2i(textureDimensions(air));let at=uv*vec2f(size)-.5;
+  let c=textureLoad(film,p,0).rgb;let size=vec2i(textureDimensions(air));let at=rayCoord(pos.xy,textureDimensions(air));
   var mist=vec3f(0);var sum=0.;
   for (var k=0;k<4;k++) {
     let b=vec2i(k&1,k>>1);let tap=textureLoad(air,clamp(vec2i(floor(at))+b,vec2i(0),size-1),0);

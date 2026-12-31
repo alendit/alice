@@ -77,76 +77,119 @@ fn sharp(t:Tri)->bool {return t.emission!=0u || (t.flags&6144u)!=0u || (t.flags>
     let k=radius*vec2f(w,w*specSupport(a,h,b))*(1.+3.*deficit*saturate((confidence-1.)*.2))/(f32(x*x+y*y)+delta*delta/noise);
     d+=td.rgb*k.x;s+=ts.rgb*k.y;sum+=k;
   }}
-  return Pair(vec4f(d/sum.x,c.w),vec4f(s/sum.y,r.w));
+  let change=saturate(-1.-virtualDepth(h));
+  return Pair(vec4f(d/sum.x,change),vec4f(s/sum.y,r.w));
 }
-struct Result { @location(0) color:vec4f,@location(1) memory:vec2u };
+struct Result { @location(0) color:vec4f,@location(1) memory:vec4u };
 fn cubic(t:f32)->vec4f {
   let u=1.-t;
   return vec4f(-.7*t*u*u,1.-t*t*(2.3-1.3*t),1.-u*u*(2.3-1.3*u),-.7*u*t*t);
 }
-fn stablePaint(p:vec2i,hit:vec3f,c:vec3f,key:f32)->vec3f {
-  if (cam.film.w==0u) {return c;}
-  let world=vec4f(hit+cam.eye.xyz,1.);let old=cam.previous*world;let now=cam.vp*world;
-  if (old.w<=0. || now.w<=0.) {return c;}
-  let size=vec2f(textureDimensions(prior));let shift=(old.xy/old.w-now.xy/now.w)*vec2f(.5,-.5)*size;
+// Keep a short display-resolution lighting history as well as the ray
+// histories. A moving receiver can disappear between the sparse rays yet
+// still be visible at this pixel. Match its *previous* triangle and depth.
+// Memory: RGBA8 paint, 21-bit triangle + 11-bit paint key, half RGB + range.
+struct Track { at:vec2f, id:u32, range:f32, tol:f32, motion:f32 };
+fn track(p:vec2i,t:Tri,relative:vec3f)->Track {
+  if (cam.film.w==0u) {return Track();}
+  let world=relative+cam.eye.xyz;let old=oldSurface(t,coordinates(t,world),world);
+  let clip=cam.previous*vec4f(old.p,1);
+  if (old.id==0u || clip.w<=0.) {return Track();}
+  let size=vec2f(cam.film.xy);let shift=(.5+vec2f(.5,-.5)*clip.xy/clip.w-project(world))*size;
   let at=vec2f(p)+shift;
-  if (all(abs(shift)<vec2f(.01)) || any(at<vec2f(1)) || any(at>=size-2.)) {return c;}
-  let range=length(world.xyz-cam.oldEye.xyz);let tolerance=max(.5,6.*range/size.y);
+  if (any(at<vec2f(0)) || any(at>=size-1.)) {return Track();}
+  let range=distance(old.p,cam.oldEye.xyz);
+  return Track(at,old.id,range,max(.5,6.*range/size.y),length(shift));
+}
+fn stablePaint(r:Track,c:vec3f,key:u32)->vec3f {
+  let at=r.at;
+  if (r.id==0u || r.motion<.01 || any(at<vec2f(1)) || any(at>=vec2f(cam.film.xy)-2.)) {return c;}
   let wx=cubic(fract(at.x));let wy=cubic(fract(at.y));var sum=vec3f(0);
   for (var y=0;y<4;y++) { for (var x=0;x<4;x++) {
-    let t=textureLoad(prior,vec2i(at)+vec2i(x-1,y-1),0).xy;
-    let g=unpack2x16float(t.y);if (g.x!=key || abs(g.y-range)>tolerance) {return c;}
+    let t=textureLoad(prior,vec2i(at)+vec2i(x-1,y-1),0);
+    if ((t.y&2047u)!=key || abs(unpack2x16float(t.w).y-r.range)>r.tol) {return c;}
     sum+=unpack4x8unorm(t.x).rgb*wx[x]*wy[y];
   }}
   return saturate(c+.70*clamp(sum-c,vec3f(-.10),vec3f(.10)));
+}
+fn stableLight(r:Track,current:vec3f,change:f32)->vec3f {
+  if (r.id==0u || change>=1.) {return current;}
+  var sum=vec3f(0);var weight=0.;let f=fract(r.at);
+  for (var k=0;k<4;k++) {
+    let b=vec2i(k&1,k>>1);let t=textureLoad(prior,vec2i(r.at)+b,0);
+    let z=unpack2x16float(t.w);
+    if ((t.y>>11u)!=r.id || abs(z.y-r.range)>r.tol) {continue;}
+    let w=mix(1.-f,f,vec2f(b));let a=w.x*w.y;
+    sum+=vec3f(unpack2x16float(t.z),z.x)*a;weight+=a;
+  }
+  if (weight<.2) {return current;}
+  let old=sum/weight;
+  // Drain the extra history when motion stops. Reduce it immediately on
+  // a light/shadow event, weak coverage or a large radiance change.
+  let delta=length(old-current)/(.045+max(length(old),length(current)));
+  let keep=mix(.40,.77,smoothstep(0.,.6,r.motion))*smoothstep(.15,.80,weight);
+  return mix(current,old,keep*(1.-smoothstep(.42,.91,delta))*sq(1.-change));
 }
 @fragment fn resolve(@builtin(position) pos:vec4f)->Result {
   let p=vec2i(pos.xy);let m=textureLoad(surfaces,p,0);let here=textureLoad(positions,p,0);
   if (m.x==0u || (tris[m.x-1u].flags&16384u)!=0u) {
     let bg=textureLoad(background,p,0).rgb;
     let env=select(sky(unit(here.xyz)),(mix(vec3f(energy(bg*bg)),bg*bg,.65)+.015)*cam.sun.w,cam.sky.x!=0.);
-    return Result(vec4f(env,0),vec2u(0));
+    return Result(vec4f(env,0),vec4u(0));
   }
   let t=tris[m.x-1u];let n=ngAt(t,-here.xyz);let mat=unpack4x8unorm(m.y);
   let a=guide(m.x,here.xyz,n,mat.w);let size=vec2f(textureDimensions(hits));
-  let at=pos.xy*size/vec2f(cam.film.xy)-.5;let start=vec2i(floor(at));let frac=fract(at);
-  var d=vec3f(0);var sp=vec3f(0);var sum=vec2f(0);
+  let at=rayCoord(pos.xy,textureDimensions(hits));let start=vec2i(floor(at));let frac=fract(at);
+  var d=vec4f(0);var sp=vec3f(0);var sum=vec2f(0);
   for (var k=0;k<4;k++) {
     let b=vec2i(k&1,k>>1);let q=clamp(start+b,vec2i(0),vec2i(size)-1);
     let h=textureLoad(hits,q,0);let w=support(a,t,h,2.5);if (w==0.) {continue;}
     let f=mix(1.-frac,frac,vec2f(b));let weights=w*f.x*f.y*vec2f(1.,.04+.96*lobe(a,h));
-    sum+=weights;d+=textureLoad(smoothD,q,0).rgb*weights.x;sp+=textureLoad(smoothS,q,0).rgb*weights.y;
+    sum+=weights;d+=textureLoad(smoothD,q,0)*weights.x;sp+=textureLoad(smoothS,q,0).rgb*weights.y;
   }
-  // Sparse silhouettes can fall between all four ray samples. Seek the
-  // nearest compatible hit, never blend in the old prelit colour buffer.
-  if (sum.x<.025 && (t.layers&UNLIT)==0u) {
+  // Open the wider footprint continuously as a thin receiver slips between
+  // the four samples. Taper at its outer edge as well as at the centre.
+  if (sum.x<.125 && (t.layers&UNLIT)==0u) {
+    let reach=1.-smoothstep(0.,.125,sum.x);
     for (var y=-1;y<=2;y++) {for (var x=-1;x<=2;x++) {
       let q=clamp(start+vec2i(x,y),vec2i(0),vec2i(size)-1);let h=textureLoad(hits,q,0);
       if (h.x==0u) {continue;}
-      let delta=vec2f(q)-at;let kernel=1./(1.+dot(delta,delta));
-      let w=kernel*support(a,t,h,4.);if (w<=0.) {continue;}
-      d+=textureLoad(smoothD,q,0).rgb*w;sp+=textureLoad(smoothS,q,0).rgb*w;sum+=vec2f(w);
+      let tent=saturate(1.-.5*abs(vec2f(q)-at));
+      let w=reach*tent.x*tent.y*support(a,t,h,4.);if (w<=0.) {continue;}
+      d+=textureLoad(smoothD,q,0)*w;sp+=textureLoad(smoothS,q,0).rgb*w;sum+=vec2f(w);
     }}
   }
-  var memory=vec2u(0);var rgb=unpack4x8unorm(m.z).rgb;
-  if (stable(t) && t.image<=1536u && (stateOf(t.image)&2u)!=0u) {
-    let key=f32(t.image);rgb=stablePaint(p,here.xyz,rgb,key);
-    memory=vec2u(encode4(vec4f(rgb,1.)),pack2x16float(vec2f(key,length(here.xyz))));
+  let reuse=(t.flags&(32768u|6144u))==0u && (t.layers&UNLIT)==0u && t.emission==0u && all(t.scroll==vec2f(0));
+  var memory=vec4u(0);var rgb=unpack4x8unorm(m.z).rgb;var r=Track();
+  let paintable=stable(t) && t.image<=1536u && (stateOf(t.image)&2u)!=0u;
+  if (reuse || paintable) {r=track(p,t,here.xyz);}
+  if (paintable) {
+    rgb=stablePaint(r,rgb,t.image);
+    memory.x=encode4(vec4f(rgb,1.));memory.y=t.image;
   }
   let base=select(remap(rgb*rgb),vec3f(1),(t.flags&6144u)!=0u);
-  var light=d/max(.00001,sum.x)*base+sp/max(.00001,sum.y);
+  d/=max(.00001,sum.x);sp/=max(.00001,sum.y);
   let strut=t.fixture==LAMP && t.emission==0u && t.layers==0u;
-  let supportWeight=select(f32(sum.x>.001),smoothstep(.08,.96,sum.x),strut);
+  let supportWeight=select(smoothstep(0.,.125,sum.x),smoothstep(.08,.96,sum.x),strut);
   if (supportWeight<1. && (t.layers&UNLIT)==0u) {
     // No reliable ray texel for this sliver of a character, rail or lamp.
     // Restore contact shadows using deterministic direct illumination.
     var s=surfaceAt(t,here,m);s.p+=n*(dot(t.a-s.p,n)-s.inset);
     let lit=direct(s,t,0.,true,false);let actor=character(s,t);
     let floor=mix(vec3f(energy(cam.floorLight.rgb)),cam.floorLight.rgb,.65)*cam.sun.w;
-    let local=lit.d+lit.s+actor.d+actor.s+s.albedo*(1.-s.metal)*floor*(.8*s.cavity);
-    light=mix(local,light,supportWeight);
+    let local=(lit.d+actor.d)/s.albedo+(1.-s.metal)*floor*(.8*s.cavity);
+    d=vec4f(mix(local,d.rgb,supportWeight),d.w);sp=mix(lit.s+actor.s,sp,supportWeight);
   }
-  let range=length(here.xyz);let medium=fogAlong(cam.eye.xyz,unit(here.xyz),range);
+  let range=length(here.xyz);
+  if (reuse) {
+    // Keep detail and reflections out of this history. A highlight has
+    // its own virtual motion, not necessarily that of the receiver.
+    d=vec4f(stableLight(r,d.rgb,d.w),d.w);
+    memory.y|=m.x<<11u;memory.z=pack2x16float(d.xy);
+  }
+  if (reuse || paintable) {memory.w=pack2x16float(vec2f(d.z,range));}
+  var light=d.rgb*base+sp;
+  let medium=fogAlong(cam.eye.xyz,unit(here.xyz),range);
   let fade=select(1.,exp(-2.2*sq(range/max(1.,cam.fog.w))),cam.fog.w>0.);
   let source=textureLoad(glow,p,0).rgb*medium.w*fade;
   light=(light*medium.w+medium.rgb)*fade+(1.-fade)*cam.fog.rgb*cam.fog.rgb+source;

@@ -36,7 +36,7 @@ async function createUltra(device,format,revision,images) {
     await Promise.all([compute(sr,'stem'),Promise.all([0,1,2,3,4,5].map(layer=>compute(sr,'hidden',{layer}))),compute(sr,'reconstruct'),
       render(primary,'primary',[hdr,guide,hdr],'vertex',{depthStencil:{format:zFormat,depthWriteEnabled:true,depthCompare:'less'}}),
       compute(rt,'rankLights'),compute(rt,'measure'),compute(rt,'integrate'),compute(rt,'scatterAir'),render(post,'prefilter',[hdr,hdr]),render(post,'repair',[hdr,hdr]),
-      render(post,'resolve',[hdr,'rg32uint']),render(glass,'extract'),render(glass,'shrink'),render(glass,'develop',[format]),
+      render(post,'resolve',[hdr,guide]),render(glass,'extract'),render(glass,'shrink'),render(glass,'develop',[format]),
       overlay('glow','mote','triangle-strip'),overlay('glass','pane','triangle-list',[{arrayStride:24,attributes:[
         {shaderLocation:0,offset:0,format:'float32x3'},{shaderLocation:1,offset:12,format:'uint32'},{shaderLocation:2,offset:16,format:'float32x2'}]}])]);
   const storage=size=>device.createBuffer({size,usage:B.STORAGE|B.COPY_DST});
@@ -372,7 +372,7 @@ async function createUltra(device,format,revision,images) {
       g.seen=tick;pass.setBindGroup(1,g.group);pass.drawIndexed(b.count,1,b.first);
     }
   }
-  let g=[],history=[],paintHistory=[],scratchD,filtered,air,bright,filmView,spare,width,height,rw,rh;
+  let g=[],history=[],displayHistory=[],scratchD,filtered,air,bright,filmView,spare,width,height,rw,rh;
   const targets=[],rays=[];
   let stamp=0,lastDone=0,level=16,activeLevel=0,settled=0;
   // Use the frame loop's existing fence. Subtract time queued behind the
@@ -393,7 +393,7 @@ async function createUltra(device,format,revision,images) {
     for (const t of targets) t.destroy();targets.length=0;spare?.destroy();previous=false;
     width=w;height=h;activeLevel=0;
     g=[image(targets,hdr),image(targets,guide),image(targets,hdr)];filmView=image(targets,hdr);
-    paintHistory=[0,1].map(()=>image(targets,'rg32uint'));
+    displayHistory=[0,1].map(()=>image(targets,guide));
     bright=[2,4,8,16,32].map(s=>image(targets,hdr,Math.ceil(w/s),Math.ceil(h/s)));
     spare=device.createTexture({size:[w,h],format,usage:T.TEXTURE_BINDING|T.RENDER_ATTACHMENT|T.COPY_SRC});
   }
@@ -445,8 +445,8 @@ async function createUltra(device,format,revision,images) {
     const common={...scene(1),13:d,14:s,15:h};
     draw(encoder,prefilter,{...common,16:m},...scratchD);
     draw(encoder,repair,{...common,17:scratchD[0],18:scratchD[1]},...filtered);
-    draw(encoder,resolve,{...scene(0,1,2,3,4,5),11:g[0],12:g[1],15:h,17:filtered[0],18:filtered[1],19:g[2],
-      20:paintHistory[0],21:color.createView()},filmView,paintHistory[1]);
+    draw(encoder,resolve,{...scene(0,1,2,3,4,5,10),11:g[0],12:g[1],15:h,17:filtered[0],18:filtered[1],19:g[2],
+      20:displayHistory[0],21:color.createView()},filmView,displayHistory[1]);
     if (paneCount || ints[64]) {
       const fx=encoder.beginRenderPass({colorAttachments:[{view:filmView,loadOp:'load',storeOp:'store'}],
         depthStencilAttachment:{view:depthView,depthReadOnly:true,stencilReadOnly:true}});
@@ -459,9 +459,9 @@ async function createUltra(device,format,revision,images) {
     }
     draw(encoder,extract,{11:filmView},bright[0]);
     for (let i=1;i<bright.length;i++) draw(encoder,shrink,{11:bright[i-1],14:linear},bright[i]);
-    draw(encoder,lens,{11:filmView,12:air,13:g[0],14:linear,15:bright[0],16:bright[1],17:bright[2],
+    draw(encoder,lens,{0:resource(0),11:filmView,12:air,13:g[0],14:linear,15:bright[0],16:bright[1],17:bright[2],
       18:bright[3],19:bright[4]},spare.createView());
-    history.reverse();paintHistory.reverse();film.copyWithin(32,16,32);film.copyWithin(12,0,3);previous=true;
+    history.reverse();displayHistory.reverse();film.copyWithin(32,16,32);film.copyWithin(12,0,3);previous=true;
     refine(encoder);stamp=performance.now();queue.submit([encoder.finish()]);
     if (change) for (const texture of change.retired) texture.destroy();
     const result=spare;spare=color;return result;

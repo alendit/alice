@@ -124,8 +124,25 @@ fn startSurface(t:Tri,p:vec3f,wo:vec3f,normal:vec3f)->Surface {
   }
   return s;
 }
+struct Previous {p:vec3f,id:u32};
+fn oldSurface(t:Tri,bc:vec2f,p:vec3f)->Previous {
+  if (t.ordinal<cam.world.x) {return Previous(p,t.ordinal+1u);}
+  let i=3u*t.ordinal;let a=attrs[i];
+  return Previous(a.prev+(attrs[i+1u].prev-a.prev)*bc.x+(attrs[i+2u].prev-a.prev)*bc.y,a.prior);
+}
 fn project(p:vec3f)->vec2f {
   let q=cam.vp*vec4f(p,1);return .5+vec2f(.5,-.5)*q.xy/max(.0001,q.w);
+}
+// Rays read a whole display pixel, not the mathematical centre of a grid
+// cell. Invert that same rounding for both history and reconstruction. The
+// spacing can alternate by a pixel when the frame budget changes the grid.
+fn rayPixel(q:vec2f,grid:vec2u)->vec2f {
+  return floor((q+.5)*vec2f(cam.film.xy)/vec2f(grid));
+}
+fn rayCoord(pixel:vec2f,grid:vec2u)->vec2f {
+  let left=ceil(floor(pixel+.5)*vec2f(grid)/vec2f(cam.film.xy)-.5)-1.;
+  let a=rayPixel(left,grid);let b=rayPixel(left+1.,grid);
+  return left+(pixel-.5-a)/(b-a);
 }
 fn surfaceAt(t:Tri,pos:vec4f,packed:vec4u)->Surface {
   let mat=unpack4x8unorm(packed.y);let base=unpack4x8unorm(packed.z);let finish=unpack4x8unorm(packed.w);
@@ -167,8 +184,9 @@ fn sky(dir:vec3f)->vec3f {
 // Keep the full identity while storing the same camera-relative half-float
 // coordinates as the G-buffer. Distances are compared in world units.
 fn location(g:vec4u)->vec3f {return vec3f(unpack2x16float(g.y),unpack2x16float(g.z).x);}
-// The fourth half is the virtual depth, or -1 for a shadow key. The 24
-// low bits are sufficient: the triangle binding holds under 1.2M IDs.
+// Positive depth tracks a reflected hit. Negative values encode a shadow
+// key (zero if absent) and change strength as -(1 + change). The 24 low
+// bits are sufficient: the triangle binding holds under 1.2M IDs.
 const TRACK_MASK=0xffffffu;
 const BLOCKED=0x800000u;
 const SUN_KEY=0x7fffffu;

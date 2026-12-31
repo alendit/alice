@@ -201,11 +201,15 @@ needed to play.
   the traced image. Fences, lamp struts and other details without a usable
   lighting sample get a direct shadow test instead of the background color.
 * **Reconstruction and Looking Glass.** Diffuse and glossy light keep separate
-  histories. Reprojection checks the old pose, reflected object, surface and
-  light changes. `resolve.wgsl` filters illumination separately from static
-  paint. `lens.wgsl` combines local scattering, glass, sparks and bloom before
-  the camera response and HUD. Early frames, cuts and fast movement can still
-  expose noise or changes in detail.
+  histories. Reprojection uses the display pixels actually sampled by the
+  previous lighting grid, even when its size changes. `resolve.wgsl` also
+  keeps a short, display-resolution history of diffuse illumination. A thin
+  surface can move between rays without losing its light. Reuse requires a
+  matching triangle and depth in the previous pose, and falls off when a
+  light or shadow changes. Texture detail, reflections and glow stay out of
+  this extra history. `lens.wgsl` combines local scattering, glass, sparks
+  and bloom before the camera response and HUD. Newly revealed surfaces,
+  camera cuts and fast motion can still show noise or changes in detail.
 
 ### Where the browser differs
 
