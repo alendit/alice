@@ -12,4 +12,7 @@ foreach(file ${runtime} alice.js alice.wasm fgame.wasm cgame.wasm paks.js paks.w
 endforeach()
 string(SHA256 revision "${hashes}")
 string(SUBSTRING "${revision}" 0 16 revision)
+# The human-readable build ID isn't a cache key: commits can share a minute.
+execute_process(COMMAND "${python}" "${CMAKE_CURRENT_LIST_DIR}/../../tools/build-id.py"
+    OUTPUT_VARIABLE build_id OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
 configure_file("${CMAKE_CURRENT_LIST_DIR}/index.html" "${site}/index.html" @ONLY)

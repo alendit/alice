@@ -101,5 +101,5 @@ endif()
 configure_file("${src}/../COPYING.txt" "${site}/COPYING.txt" COPYONLY)
 add_custom_target(site_index ALL
     COMMAND ${CMAKE_COMMAND} "-Dsite=${site}" "-Dsource_ref=${ALICE_SOURCE_REVISION}"
-        -P "${CMAKE_CURRENT_SOURCE_DIR}/index.cmake"
+        "-Dpython=${Python3_EXECUTABLE}" -P "${CMAKE_CURRENT_SOURCE_DIR}/index.cmake"
     DEPENDS paks alice profiles intrinsic VERBATIM)

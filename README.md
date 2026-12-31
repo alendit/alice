@@ -40,6 +40,12 @@ Browser saves and settings live in site storage. Return to the **same host and p
 
 You only need the original game files. Enhanced builds materials locally while you play, so fine detail settles in over the first few seconds. There’s no Ultra pack to download. The browser uses a smaller model trained on 4× Remacri output and adapts how many rays it traces, so it won’t match the Mac pixel for pixel. See [Browser Ultra](src/web/README.md#browser-ultra) and the [Metal rendering guide](docs/mac-path-tracing.md).
 
+## Play on a Mac
+
+**[Download the latest Mac release →](https://github.com/alendit/alice/releases/latest)** · Apple Silicon · macOS 13 or later
+
+Download the `macOS-arm64.zip` asset, unzip it and move **Alice.app** to Applications. No developer tools are needed. The app is ad-hoc signed, not notarized by Apple. See [first launch and game setup](docs/mac-roadmap.md#install-the-mac-release) for the security prompt and how to use your own files. The app starts in Enhanced; native Ultra needs separately generated local packs.
+
 ## Build from source
 
 ### WebAssembly

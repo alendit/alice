@@ -2,6 +2,8 @@
 
 The game needs a static directory, not an upload service. The [workflow](../.github/workflows/web.yml) builds from source on Ubuntu with Emscripten 4.0.23. It checks the engine/module ABI, validates the WebAssembly and JavaScript files, and rejects unexpected files, directories and symlinks before upload. No game files or training data belong on the runner.
 
+The footer shows **Build YYYYMMDDhhmm**, the UTC commit time. A rebuild of the same revision keeps its number. **Source code** links to the exact deployed commit; the runtime cache key still depends on file contents, not the clock. A source archive without Git metadata uses `SOURCE_DATE_EPOCH` or the current UTC time. Browser deployment does not create Git tags or publish binaries; [Mac releases](mac-roadmap.md#publish-a-mac-release) require an explicit tag.
+
 ## Local preview
 
 Pushes to `main` and manual runs produce an **alice-web** artifact, retained for seven days. Pull requests build and run the same checks without publishing. To download the latest successful main build with the authenticated [GitHub CLI](https://cli.github.com/), run from the project root:

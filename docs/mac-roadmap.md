@@ -1,11 +1,14 @@
 # Alice on Apple Silicon
 
-Build the native ARM64 game with Metal, SDL3 and OpenAL. You’ll need Xcode Command Line Tools, CMake, Python 3 and your own English 2011 PC release. For plain folder or ZIP support without preparing a Mac installation, use the [browser port](../src/web/README.md).
+The native app uses Metal, SDL3 and OpenAL on Apple Silicon. You need the English 2011 PC release of *American McGee’s Alice* included with *Alice: Madness Returns*. Prefer to open an unmodified folder or ZIP directly? Use the [browser port](../src/web/README.md).
 
-```sh
-tools/package-mac.sh
-open build/Alice.app
-```
+## Install the Mac release
+
+1. On **Apple Silicon with macOS 13 or later**, download the ZIP ending in `macOS-arm64.zip` from [Releases](https://github.com/alendit/alice/releases/latest), not the source archive. Unzip it and move **Alice.app** to Applications. No Xcode or Homebrew is required.
+2. Open **Alice**. The app is ad-hoc signed, **not notarized by Apple**. If macOS cannot verify the developer, check that you downloaded it from this repository. Only if you trust the download, follow [Apple’s instructions](https://support.apple.com/en-us/102445) for **System Settings → Privacy & Security → Open Anyway**. Do not disable Gatekeeper.
+3. Choose a trusted `.7z` archive containing `Alice1/bin/base/` or a prepared `base` folder. For an existing PC installation, copy `Alice1/bin/base` into a separate `game` folder. In Finder, right-click **Alice.app → Show Package Contents** and copy `pak6_fixes.pk3` and `pak7_extra.pk3` from `Contents/Resources` into that **copy** of `base`. Choose it in Alice. Leave the originals in place.
+
+The app remembers your choice. Hold **Option** when opening it to choose another location.
 
 ## Run the local app
 
@@ -81,7 +84,19 @@ cmake --build build/mac --parallel 8
 (cd build/game && ../mac/alice +set r_mode 3 +map gvillage)
 ```
 
-`package-mac.sh` builds the ARM64 Release targets in `build/standalone`, with SDL 3.4.22 linked statically from a pinned, hash-checked source release. The first build fetches that release; for an offline build pass `-DFETCHCONTENT_SOURCE_DIR_SDL3=/absolute/path/to/SDL3-source`. The packaged engine locates `fgame.so` and `cgame.so` beside itself, independently of the data directory. `tools/pack-overlays.py` builds `pak6_fixes.pk3` and `pak7_extra.pk3` from the repository both for development and packaging. Only these overlays and license notices go into Resources. Keep original game files, captures, checkpoints, weights and generated textures private. This is a local build, not a notarized distribution.
+`package-mac.sh` builds the ARM64 Release targets in `build/standalone`, with SDL 3.4.22 linked statically from a pinned, hash-checked source release. The first build fetches that release; for an offline build pass `-DFETCHCONTENT_SOURCE_DIR_SDL3=/absolute/path/to/SDL3-source`. The packaged engine locates `fgame.so` and `cgame.so` beside itself, independently of the data directory. `tools/pack-overlays.py` builds `pak6_fixes.pk3` and `pak7_extra.pk3` from the repository both for development and packaging. Only these overlays and license notices go into Resources. Keep original game files, captures, checkpoints, weights and generated textures private. The packaging script ad-hoc signs the modules and app, then verifies the bundle. This is not Apple notarization.
+
+### Publish a Mac release
+
+An ordinary push to `main` updates the browser only. To publish the same revision for Mac, start from a clean, pushed commit and check its build number against the [live footer](https://alendit.github.io/alice/):
+
+```sh
+tag=$(python3 tools/build-id.py)
+git tag -a "$tag" -m "Alice for Mac $tag" HEAD
+git push origin "refs/tags/$tag"
+```
+
+The [Mac workflow](../.github/workflows/mac.yml) accepts a newly pushed 12-digit tag only when it matches the commit’s UTC timestamp (`YYYYMMDDhhmm`). It builds from source, checks the standalone app, verifies the extracted ZIP and publishes it with a SHA-256 checksum. Never move a published tag. If two commits share a minute, release just one of them.
 
 ## Rendering controls
 

@@ -27,6 +27,7 @@ function checkSite(site) {
   }
   const html = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
   assert(!html.includes('@revision@') && !html.includes('@source_ref@'), 'Unexpanded page template');
+  assert.match(html, /\bBuild [0-9]{12}\b/, 'Missing build number');
   const base = new URL('https://example.invalid/alice/');
   for (const [, src] of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)) {
     const url = new URL(src, base);

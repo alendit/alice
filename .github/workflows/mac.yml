@@ -1,0 +1,77 @@
+name: Mac release
+
+on:
+  push:
+    tags: ['[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event.created
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check release tag
+        run: |
+          id=$(python3 tools/build-id.py)
+          if [[ $GITHUB_REF_NAME != "$id" ]]; then
+            echo "::error::Expected the source revision's UTC build number: $id"
+            exit 1
+          fi
+      - name: Build and verify the standalone app
+        run: |
+          set -o pipefail
+          tools/package-mac.sh -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+          app=build/Alice.app/Contents
+          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "$GITHUB_REF_NAME"
+          for binary in "$app"/MacOS/*; do
+            test "$(lipo -archs "$binary")" = arm64
+            otool -L "$binary" | awk 'NR > 1 && $1 !~ /^\/(System\/Library|usr\/lib)\// {print; bad=1} END {exit bad}'
+          done
+          "$app/MacOS/alice" --help
+      - name: Archive only the app and check the extracted copy
+        run: |
+          cd build
+          zip="Alice-$GITHUB_REF_NAME-macOS-arm64.zip"
+          ditto -c -k --norsrc --keepParent Alice.app "$zip"
+          ditto -x -k "$zip" unpacked
+          codesign --verify --deep --strict unpacked/Alice.app
+          shasum -a 256 "$zip" > "$zip.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-arm64
+          path: |
+            build/Alice-${{ github.ref_name }}-macOS-arm64.zip
+            build/Alice-${{ github.ref_name }}-macOS-arm64.zip.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-arm64
+      - name: Publish the verified build on the existing tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          zip="Alice-$GITHUB_REF_NAME-macOS-arm64.zip"
+          sha256sum --check "$zip.sha256"
+          gh release create "$GITHUB_REF_NAME" "$zip" "$zip.sha256" --verify-tag \
+            --title "Alice for Mac · $GITHUB_REF_NAME" \
+            --notes "**Apple Silicon · macOS 13 or later.** Download **$zip**, unzip it and move Alice.app to Applications.
+
+          The app is ad-hoc signed, not Apple-notarized. See [first launch and game setup](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/docs/mac-roadmap.md#install-the-mac-release).
+
+          Bring your own English 2011 PC copy of American McGee’s Alice. No original game installation or generated Ultra packs are included. [Source for this build](https://github.com/$GH_REPO/tree/$GITHUB_REF_NAME) · GPL v2."
