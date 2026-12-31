@@ -92,6 +92,7 @@ fn tangent(t:Tri,second:bool)->vec3f {
   return sign(det)*unit(select(t.u*t.uv.w-t.v*t.uv.y,t.v*t.uv.x-t.u*t.uv.z,second));
 }
 struct Basis {du:vec3f,dv:vec3f,depth:f32,units:f32,response:u32};
+const MAX_RELIEF=3.5;
 fn reliefFrame(t:Tri,index:u32)->Basis {
   var r:Basis;
   if (t.relief==0u) {return r;}
@@ -101,7 +102,7 @@ fn reliefFrame(t:Tri,index:u32)->Basis {
   let i=cross(t.v,w);let j=cross(w,t.u);
   r.du=t.uv.x*i+t.uv.z*j;r.dv=t.uv.y*i+t.uv.w*j;
   let rate=max(length(r.du),length(r.dv));
-  if (rate>1e-7) {r.depth=min(3.5,depth/rate);r.units=depth;r.response=code>>16u;}
+  if (rate>1e-7) {r.depth=min(MAX_RELIEF,depth/rate);r.units=depth;r.response=code>>16u;}
   return r;
 }
 fn offset(r:Basis,v:vec3f)->vec2f {return vec2f(dot(r.du,v),dot(r.dv,v));}

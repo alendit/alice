@@ -11,58 +11,134 @@
 @group(0) @binding(19) var glow:texture_2d<f32>;
 @group(0) @binding(20) var prior:texture_2d<u32>;
 @group(0) @binding(21) var background:texture_2d<f32>;
-@group(0) @binding(22) var directR:texture_2d<f32>;
-@group(0) @binding(23) var directG:texture_2d<f32>;
-@group(0) @binding(24) var directB:texture_2d<f32>;
-@group(0) @binding(25) var directS:texture_2d<f32>;
+
 @vertex fn screen(@builtin(vertex_index) id:u32)->@builtin(position) vec4f {
   return vec4f(f32(id&1u)*4.-1.,f32(id&2u)*2.-1.,0.,1.);
 }
 struct Pair { @location(0) d:vec4f, @location(1) s:vec4f };
 
-// A fixed spacing in map units, independent of the screen and adaptive
-// ray grid. Coplanar triangles use the same origin even across UV seams.
-const SHADOW_STEP=6.;
-struct Plane {u:vec3f,v:vec3f};
-fn shadowPlane(n:vec3f)->Plane {
+// The adaptive ray grid can skip many world units between adjacent taps,
+// especially looking along a wall or under a beam. Each display hit needs
+// its own visibility cell. Batch just the visible part of each map triangle
+// into a temporary grid, in a basis that doesn't move with the camera.
+const SHADOW_STEP=3.;
+struct Plane {u:vec3f,v:vec3f,n:vec3f};
+fn shadowPlane(t:Tri)->Plane {
+  let n=ngAt(t,cam.eye.xyz-t.a);
   let u=unit(cross(n,select(vec3f(1,0,0),vec3f(0,0,1),abs(n.z)<.95)));
-  return Plane(u,cross(n,u));
+  return Plane(u,cross(n,u),n);
 }
 fn shadowUV(plane:Plane,p:vec3f)->vec2f {
   return vec2f(dot(p,plane.u),dot(p,plane.v))/SHADOW_STEP;
 }
-// Four corners per colour channel. Do not average the corners until the
-// display pixel is known: several neighbouring rays can see the same cell.
-struct Corners {@location(0) r:vec4f,@location(1) g:vec4f,@location(2) b:vec4f,@location(3) s:vec4f};
-@fragment fn illuminate(@builtin(position) pos:vec4f)->Corners {
-  let q=vec2u(rayPixel(floor(pos.xy),textureDimensions(hits)));
-  let m=textureLoad(surfaces,q,0);if (m.x==0u || m.x>cam.world.x) {return Corners();}
-  let t=tris[m.x-1u];if ((t.flags&(16384u|6144u))!=0u || (t.layers&UNLIT)!=0u) {return Corners();}
-  var s=surfaceAt(t,textureLoad(positions,q,0),m);
-  let plane=shadowPlane(s.ng);let uv=shadowUV(plane,s.p);let f=fract(uv);
-  let origin=s.ng*dot(t.a,s.ng);
-  s.p+=s.ng*(dot(t.a-s.p,s.ng)-s.inset);
-  var result=Corners();var spec=vec3f(0);var hasField=0.;
-  // Only map sources and the sun. Trace against *both* acceleration
-  // structures this frame: actors and moving props still cast shadows.
+fn corner(plane:Plane,t:Tri,xy:vec2i,key:u32)->u32 {
+  var s:Surface;s.ng=plane.n;
+  let p=vec2f(xy)*SHADOW_STEP;
+  s.p=plane.n*dot(t.a,plane.n)+p.x*plane.u+p.y*plane.v;
+  let l=sourceAt(s,t,key);if (dot(s.ng,l.wi)<=0.) {return 0u;}
+  return encode4(vec4f(visibility(s,t,l,false),0));
+}
+fn mapSlot(t:Tri,i:u32)->u32 {return slot(t,select(i,8u+cam.counts.w,i==8u));}
+struct Extent {left:atomic<i32>,top:atomic<i32>,right:atomic<i32>,bottom:atomic<i32>};
+struct Grid {lo:vec2i,size:vec2u,mask:u32,base:u32};
+struct Tile {id:u32,key:u32,start:u32};
+struct Batch {count:atomic<u32>,written:atomic<u32>,tiles:array<Tile>};
+@group(0) @binding(22) var<storage,read_write> extents:array<Extent>;
+@group(0) @binding(23) var<storage,read_write> grids:array<Grid>;
+@group(0) @binding(24) var<storage,read_write> batch:Batch;
+@group(0) @binding(25) var<storage,read_write> samples:array<u32>;
+// Zero marks an empty extent. These coarse bounds only determine which
+// values to precompute, never which shadow is returned for a pixel.
+const EXTENT_BIAS=1048576;
+@compute @workgroup_size(8,8) fn mark(@builtin(global_invocation_id) id:vec3u) {
+  // One representative per 8x8 block of the full-resolution G-buffer.
+  let p=8u*id.xy+4u;if (any(p>=cam.film.xy)) {return;}
+  let hit=textureLoad(surfaces,p,0).x;if (hit==0u || hit>cam.world.x) {return;}
+  let i=hit-1u;let t=tris[i];if ((t.flags&(16384u|6144u))!=0u || (t.layers&UNLIT)!=0u) {return;}
+  let cell=vec2i(floor(shadowUV(shadowPlane(t),textureLoad(positions,p,0).xyz+cam.eye.xyz)));
+  atomicMax(&extents[i].left,EXTENT_BIAS-cell.x);atomicMax(&extents[i].top,EXTENT_BIAS-cell.y);
+  atomicMax(&extents[i].right,EXTENT_BIAS+cell.x);atomicMax(&extents[i].bottom,EXTENT_BIAS+cell.y);
+}
+// Can any point in this rectangle reach the same incident energy cutoff
+// as anchoredShare? Bound unattenuated colour, light distance and cosine
+// conservatively, including the relief envelope and any spot aperture.
+fn reaches(t:Tri,a:Plane,mid:vec2f,radius:vec2f,key:u32)->bool {
+  if (key==SUN) {return peak(mapLight(cam.sun.rgb))*cam.sun.w*dot(a.n,cam.direction.xyz)>=ANCHOR_MIN;}
+  let l=lights[key];let p=l.pos.xyz;let z=dot(p-t.a,a.n);let extra=max(0.,-l.spot.w);
+  let height=z+MAX_RELIEF+extra;if (height<=0.) {return false;}
+  let v=max(vec2f(0),abs(vec2f(dot(p,a.u),dot(p,a.v))-mid)-radius);
+  let dist=max(1.,sqrt(dot(v,v)+sq(max(0.,z)))-extra-.1);
+  let strength=abs(l.pos.w)*30000./255.;let cosine=min(1.,height/dist);
+  return strength*cosine*peak(abs(mapLight(l.rgb.rgb)))>=ANCHOR_MIN*dist*dist;
+}
+fn candidates(t:Tri,a:Plane,lo:vec2i,size:vec2u)->u32 {
+  let radius=.5*(vec2f(size)-1.)*SHADOW_STEP;let mid=vec2f(lo)*SHADOW_STEP+radius;
+  var mask=0u;
   for (var i=0u;i<9u;i++) {
-    let key=slot(t,select(i,8u+cam.counts.w,i==8u));if (key==MISS) {continue;}
+    let key=mapSlot(t,i);
+    if (key!=MISS && reaches(t,a,mid,radius,key)) {mask|=1u<<i;}
+  }
+  return mask;
+}
+fn tileCount(size:vec2u)->u32 {return (size.x*size.y+63u)/64u;}
+@compute @workgroup_size(64) fn schedule(@builtin(global_invocation_id) index:vec3u) {
+  let id=index.x;if (id>=cam.world.x) {return;}
+  let left=atomicLoad(&extents[id].left);
+  if (left==0) {grids[id]=Grid();return;}
+  // Pad both sides by one cell, plus the upper vertex of the last cell.
+  let lo=vec2i(EXTENT_BIAS-1)-vec2i(left,atomicLoad(&extents[id].top));
+  let hi=vec2i(atomicLoad(&extents[id].right),atomicLoad(&extents[id].bottom))-vec2i(EXTENT_BIAS-2);
+  let size=vec2u(hi-lo+1);let t=tris[id];var mask=candidates(t,shadowPlane(t),lo,size);
+  grids[id]=Grid(lo,size,mask,MISS);
+  let limit=arrayLength(&batch.tiles);
+  if (mask==0u || size.y>64u*limit/size.x) {return;}
+  // One row-major grid per light, aligned to whole 64-lane jobs. Only
+  // publish complete grids; the queue may fill before all receivers fit.
+  let per=tileCount(size);let count=per*countOneBits(mask);
+  if (count>limit || atomicLoad(&batch.count)>=limit) {return;}
+  var tile=atomicAdd(&batch.count,count);if (tile+count>limit) {return;}
+  atomicMax(&batch.written,tile+count);grids[id].base=64u*tile;
+  while (mask!=0u) {
+    let key=mapSlot(t,firstTrailingBit(mask));mask&=mask-1u;
+    for (var j=0u;j<per;j++) {batch.tiles[tile]=Tile(id,key,64u*j);tile++;}
+  }
+}
+@compute @workgroup_size(64) fn shadows(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32) {
+  if (group.x>=atomicLoad(&batch.written)) {return;}
+  let tile=batch.tiles[group.x];let g=grids[tile.id];let i=tile.start+lane;
+  if (i>=g.size.x*g.size.y) {return;}
+  let xy=g.lo+vec2i(vec2u(i%g.size.x,i/g.size.x));let t=tris[tile.id];
+  let a=shadowPlane(t);var v=0u;
+  if (reaches(t,a,vec2f(xy)*SHADOW_STEP,vec2f(SHADOW_STEP),tile.key)) {v=corner(a,t,xy,tile.key);}
+  samples[64u*group.x+lane]=v;
+}
+@group(0) @binding(26) var<storage,read> visible:array<Grid>;
+@group(0) @binding(27) var<storage,read> field:array<u32>;
+// Cache visibility only. Evaluate falloff, relief and both material lobes
+// at the real display hit. An unmarked sliver, a hit beyond the rectangle
+// or a full queue uses exactly the same four world points on demand.
+fn incident(s:Surface,t:Tri)->Energy {
+  var result=Energy();let g=visible[t.ordinal];let a=shadowPlane(t);let uv=shadowUV(a,s.p);
+  let cell=vec2i(floor(uv));let xy=vec2u(cell-g.lo);let f=fract(uv);
+  let inside=all(cell>=g.lo) && all(xy+1u<g.size);
+  var mask=select(511u,g.mask,inside);let stride=64u*tileCount(g.size);
+  var base=g.base+xy.x+xy.y*g.size.x;
+  while (mask!=0u) {
+    let key=mapSlot(t,firstTrailingBit(mask));mask&=mask-1u;
+    let offset=base;base+=stride;if (key==MISS) {continue;}
     let l=sourceAt(s,t,key);let share=anchoredShare(s,l);
     if (share<=0. || dot(s.n,l.wi)<=0.) {continue;}
-    // Material response and height-field occlusion belong to the hit.
-    // Only the visibility through the scene belongs to the plane corners.
-    let brdf=sourceResponse(s,t,l);let flux=l.flux*share*escape(s,t,l.wi,.085).w;
-    var a=s;a.inset=0.;hasField=1.;
+    var vis=vec3f(0);
     for (var k=0;k<4;k++) {
-      let b=vec2f(f32(k&1),f32(k>>1));let xy=(floor(uv)+b)*SHADOW_STEP;
-      a.p=origin+xy.x*plane.u+xy.y*plane.v;
-      let light=sourceAt(a,t,key);if (dot(s.ng,light.wi)<=0.) {continue;}
-      let power=flux*visibility(a,t,light,false);let d=brdf.d*power/s.albedo;
-      result.r[k]+=d.r;result.g[k]+=d.g;result.b[k]+=d.b;
-      let w=mix(1.-f,f,b);spec+=brdf.s*power*w.x*w.y;
+      let b=vec2i(k&1,k>>1);var v=0u;
+      if (inside && g.base!=MISS) {v=field[offset+u32(b.x)+u32(b.y)*g.size.x];}
+      else {v=corner(a,t,cell+b,key);}
+      let w=mix(1.-f,f,vec2f(b));vis+=unpack4x8unorm(v).rgb*w.x*w.y;
     }
+    let b=sourceResponse(s,t,l);let flux=l.flux*share*escape(s,t,l.wi,.085).w*vis;
+    result.d+=b.d*flux/s.albedo;result.s+=b.s*flux;
   }
-  result.s=vec4f(bounded(spec,6.),hasField);return result;
+  return result;
 }
 
 struct Guide {p:vec3f,n:vec3f,id:u32,r:f32,rough:f32};
@@ -128,8 +204,7 @@ fn sharp(t:Tri)->bool {return t.emission!=0u || (t.flags&6144u)!=0u || (t.flags>
     d+=td.rgb*k.x;s+=ts.rgb*k.y;sum+=k;
   }}
   let change=saturate(-1.-virtualDepth(h));
-  let local=textureLoad(directS,p,0);
-  return Pair(vec4f(d/sum.x,change),vec4f(s/sum.y+local.rgb,local.w));
+  return Pair(vec4f(d/sum.x,change),vec4f(s/sum.y,0));
 }
 struct Result { @location(0) color:vec4f,@location(1) memory:vec4u };
 fn cubic(t:f32)->vec4f {
@@ -182,21 +257,7 @@ fn stableLight(r:Track,current:vec3f,change:f32)->vec3f {
   let keep=mix(.40,limit,smoothstep(0.,.6,r.motion))*smoothstep(.15,.80,weight);
   return mix(current,old,keep*(1.-smoothstep(.42,.91,delta))*sq(1.-change));
 }
-// A neighbour can lie across a crease. Interpret its corners in its own
-// basis and extend the outer edge only as far as the existing support tap.
-fn shadowAt(q:vec2i,h:vec4u,a:Guide,plane:Plane)->vec3f {
-  var basis=plane;
-  if (a.id!=h.x) {basis=shadowPlane(ngAt(tris[h.x-1u],-location(h)));}
-  let cell=floor(shadowUV(basis,location(h)+cam.eye.xyz));
-  let f=saturate(shadowUV(basis,a.p+cam.eye.xyz)-cell);
-  let w=vec4f(1.-f.x,f.x,1.-f.x,f.x)*vec4f(1.-f.y,1.-f.y,f.y,f.y);
-  return vec3f(dot(textureLoad(directR,q,0),w),dot(textureLoad(directG,q,0),w),dot(textureLoad(directB,q,0),w));
-}
-fn lightingAt(q:vec2i,h:vec4u,a:Guide,plane:Plane)->Pair {
-  var d=textureLoad(smoothD,q,0);let s=textureLoad(smoothS,q,0);
-  if (s.w>0.) {d+=vec4f(shadowAt(q,h,a,plane),0);}
-  return Pair(d,s);
-}
+
 @fragment fn resolve(@builtin(position) pos:vec4f)->Result {
   let p=vec2i(pos.xy);let m=textureLoad(surfaces,p,0);let here=textureLoad(positions,p,0);
   if (m.x==0u || (tris[m.x-1u].flags&16384u)!=0u) {
@@ -208,12 +269,11 @@ fn lightingAt(q:vec2i,h:vec4u,a:Guide,plane:Plane)->Pair {
   let a=guide(m.x,here.xyz,n,mat.w);let size=vec2f(textureDimensions(hits));
   let at=rayCoord(pos.xy,textureDimensions(hits));let start=vec2i(floor(at));let frac=fract(at);
   var d=vec4f(0);var sp=vec3f(0);var sum=vec2f(0);
-  let plane=shadowPlane(n);
   for (var k=0;k<4;k++) {
     let b=vec2i(k&1,k>>1);let q=clamp(start+b,vec2i(0),vec2i(size)-1);
     let h=textureLoad(hits,q,0);let w=support(a,t,h,2.5);if (w==0.) {continue;}
     let f=mix(1.-frac,frac,vec2f(b));let weights=w*f.x*f.y*vec2f(1.,.04+.96*lobe(a,h));
-    let lit=lightingAt(q,h,a,plane);sum+=weights;d+=lit.d*weights.x;sp+=lit.s.rgb*weights.y;
+    sum+=weights;d+=textureLoad(smoothD,q,0)*weights.x;sp+=textureLoad(smoothS,q,0).rgb*weights.y;
   }
   // Open the wider footprint continuously as a thin receiver slips between
   // the four samples. Taper at its outer edge as well as at the centre.
@@ -224,7 +284,7 @@ fn lightingAt(q:vec2i,h:vec4u,a:Guide,plane:Plane)->Pair {
       if (h.x==0u) {continue;}
       let tent=saturate(1.-.5*abs(vec2f(q)-at));
       let w=reach*tent.x*tent.y*support(a,t,h,4.);if (w<=0.) {continue;}
-      let lit=lightingAt(q,h,a,plane);d+=lit.d*w;sp+=lit.s.rgb*w;sum+=vec2f(w);
+      d+=textureLoad(smoothD,q,0)*w;sp+=textureLoad(smoothS,q,0).rgb*w;sum+=vec2f(w);
     }}
   }
   let reuse=(t.flags&(32768u|6144u))==0u && (t.layers&UNLIT)==0u && t.emission==0u && all(t.scroll==vec2f(0));
@@ -239,14 +299,19 @@ fn lightingAt(q:vec2i,h:vec4u,a:Guide,plane:Plane)->Pair {
   d/=max(.00001,sum.x);sp/=max(.00001,sum.y);
   let strut=t.fixture==LAMP && t.emission==0u && t.layers==0u;
   let supportWeight=select(smoothstep(0.,.125,sum.x),smoothstep(.08,.96,sum.x),strut);
+  let anchored=m.x<=cam.world.x && (t.flags&6144u)==0u && (t.layers&UNLIT)==0u;
   if (supportWeight<1. && (t.layers&UNLIT)==0u) {
     // No reliable ray texel for this sliver of a character, rail or lamp.
     // Restore contact shadows using deterministic direct illumination.
     var s=surfaceAt(t,here,m);s.p+=n*(dot(t.a-s.p,n)-s.inset);
-    let lit=direct(s,t,0.,true,false,false);let actor=character(s,t);
+    let lit=direct(s,t,0.,true,false,anchored);let actor=character(s,t);
     let floor=mix(vec3f(energy(cam.floorLight.rgb)),cam.floorLight.rgb,.65)*cam.sun.w;
     let local=(lit.d+actor.d)/s.albedo+(1.-s.metal)*floor*(.8*s.cavity);
     d=vec4f(mix(local,d.rgb,supportWeight),d.w);sp=mix(lit.s+actor.s,sp,supportWeight);
+  }
+  if (anchored) {
+    var s=surfaceAt(t,here,m);s.p+=n*(dot(t.a-s.p,n)-s.inset);
+    let lit=incident(s,t);d+=vec4f(lit.d,0);sp+=bounded(lit.s,6.);
   }
   let range=length(here.xyz);
   if (reuse) {

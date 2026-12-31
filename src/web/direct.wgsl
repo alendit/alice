@@ -183,9 +183,10 @@ struct Energy {d:vec3f,s:vec3f};
 // is a partition of energy, not a light cutoff: the path estimator still
 // receives the complement, including the entire contribution of dim lights.
 // Use the geometric normal so normal-map detail cannot switch methods.
+const ANCHOR_MIN=.22;
 fn anchoredShare(s:Surface,l:Source)->f32 {
   let incident=peak(l.flux)*saturate(dot(s.ng,l.wi))/PI;
-  return smoothstep(.22,.55,incident);
+  return smoothstep(ANCHOR_MIN,.55,incident);
 }
 fn pathSource(s:Surface,t:Tri,key:u32,anchored:bool)->Source {
   var l=sourceAt(s,t,key);
