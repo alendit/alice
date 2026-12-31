@@ -7,6 +7,8 @@ const { Script } = require('node:vm');
 
 const files = new Set([
   'index.html', 'COPYING.txt', 'app.js', 'game.js', 'audio.js', 'files.js', 'gpu.js',
+  'scene.wgsl', 'direct.wgsl', 'paint.wgsl', 'primary.wgsl', 'lens.wgsl',
+  'materials.js', 'profiles.js', 'intrinsic.js', 'intrinsic.wasm',
   'ultra.js', 'stages.wgsl', 'lighting.wgsl', 'resolve.wgsl', 'reconstruct.wgsl', 'sr.bin',
   'alice.js', 'alice.wasm', 'cgame.wasm', 'fgame.wasm', 'paks.js', 'paks.wasm',
 ]);

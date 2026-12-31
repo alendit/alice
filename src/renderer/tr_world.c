@@ -260,7 +260,7 @@ static void R_AddWorldSurface( msurface_t *surf, int dlightBits ) {
 
 	// try to cull before dlighting or adding
 	if ( R_CullSurface( surf->data, surf->shader ) ) {
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
         if (tr.currentEntityNum!=ENTITYNUM_WORLD) AliceQueueSurface(surf->data,surf->shader);
 #endif
 		return;
@@ -307,7 +307,7 @@ void R_AddBrushModelSurfaces ( trRefEntity_t *ent ) {
 
 	clip = R_CullLocalBox( bmodel->bounds );
 	if ( clip == CULL_OUT ) {
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
         for (i=0;i<bmodel->numSurfaces;i++) {
             msurface_t *s=bmodel->firstSurface+i;
             AliceQueueSurface(s->data,s->shader);

@@ -36,9 +36,9 @@ Browser saves and settings live in site storage. Return to the **same host and p
 
 ### What changes in Enhanced?
 
-**Original** uses the game’s textures and lighting on WebGPU. **Enhanced** starts with those textures, then reconstructs visible surfaces locally at 4× and adds ray-traced shadows, indirect light and reflections. A small network trained against 4× Remacri runs on the GPU; the browser doesn’t download the full teacher model or a texture pack. **Side-by-Side** draws both views of the same running game. It costs more GPU time.
+**Original** uses the game’s textures and lighting. **Enhanced** brings the Mac Ultra rendering pipeline to WebGPU: reconstructed surfaces, two-bounce lighting, traced shadows and reflections, and HDR glow. **Side-by-Side** draws both views of the same running game. It costs more GPU time.
 
-The browser renderer and native Metal Ultra renderer are different. See [how the browser renderer works](src/web/README.md#browser-ultra) for limits and [the native rendering guide](docs/mac-path-tracing.md) for the Metal modes.
+You only need the original game files. Enhanced builds materials locally while you play, so fine detail settles in over the first few seconds. There’s no Ultra pack to download. The browser uses a smaller model trained on 4× Remacri output and adapts how many rays it traces, so it won’t match the Mac pixel for pixel. See [Browser Ultra](src/web/README.md#browser-ultra) and the [Metal rendering guide](docs/mac-path-tracing.md).
 
 ## Build from source
 

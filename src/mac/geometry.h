@@ -1,5 +1,5 @@
 #pragma once
-#include <simd/simd.h>
+#include "scene_math.h"
 #include <vector>
 #include "metal.h"
 

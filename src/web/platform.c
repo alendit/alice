@@ -225,7 +225,10 @@ void Sys_SaveConfigFile(const void *p,int n) { Sys_SaveMemoryFile("config.cfg",p
 EMSCRIPTEN_KEEPALIVE void WebStart(void) {
     setvbuf(stdout,NULL,_IONBF,0);
     Sys_Mkdir("/profile/" SAVEGAME_DIRECTORY);
-    char cmd[]="+set ui_console 1";
+    // Match --ultra. r_webUltra controls whether the replacement runs; the
+    // base filesystem remains stock, including while comparing the two views.
+    char cmd[]="+set ui_console 1 +set r_metal 10 +set r_ptGeometry ultra "
+               "+set r_ptLighting wonderland +set r_ptRelief traced +set r_ptLocalColor 100 +set r_ptPortrait 100";
     Com_Init(cmd);
     S_Init(qtrue);
 }

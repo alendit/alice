@@ -510,7 +510,7 @@ typedef struct srfGridMesh_s {
 	int        height;
 	float     *widthLodError;
 	float     *heightLodError;
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
 	struct srfGridMesh_s *original; // comparison only; allocated with this map
 #endif
 	drawVert_t verts[1]; // variable sized
@@ -522,7 +522,7 @@ typedef struct {
 	tikiSurface_t *oldSurface;
 } tiki_tess_data_t;
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
 // Independent, frame-owned queue. Never consumes primary draw-surface slots.
 #define MAX_RAY_SURFACES 4096
 typedef struct {
@@ -768,7 +768,7 @@ typedef struct viewParms_s {
 	float          farplane_distance;
 	vec3_t         farplane_color;
 	qboolean       farplane_cull;
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
     raySurface_t *raySurfaces;
     int numRaySurfaces;
 #endif
@@ -807,7 +807,7 @@ typedef struct trRefEntity_s {
 	vec3_t   lightDirs[8];
 	vec3_t   lightColors[8];
 	int      numLights;
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
     qboolean rayCandidate;
 #endif
 } trRefEntity_t;
@@ -1684,7 +1684,7 @@ typedef struct {
 	srfPoly_t           polys[MAX_POLYS];
 	polyVert_t          polyVerts[MAX_POLYVERTS];
 	refSprite_t         sprites[MAX_SPRITES];
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
     raySurface_t raySurfaces[MAX_RAY_SURFACES];
     int rayUsed;
 #endif

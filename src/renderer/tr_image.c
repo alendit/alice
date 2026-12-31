@@ -1,5 +1,8 @@
 // tr_image.c
 #include "tr_local.h"
+#ifdef __EMSCRIPTEN__
+#include "../web/scene.h"
+#endif
 
 #define IMAGE_NOCOMPRESS	1
 
@@ -771,6 +774,13 @@ image_t *R_CreateImage( const char *name, const byte *pic, int width, int height
 
 	GL_Bind(image);
 
+#ifdef __EMSCRIPTEN__
+	// Preserve original texels for the independent reflectance solve before
+	// Upload32 applies display gamma or generates any mip levels in place.
+	if ( !Q_stricmpn(name, "textures/", 9) || !Q_stricmpn(name, "models/", 7) ||
+	     !Q_stricmpn(name, "*lightmap", 9) )
+		WebSource(image->texnum, width, height, pic);
+#endif
 	Upload32( (unsigned *)pic, image->width, image->height,
 								image->mipmap,
 								allowPicmip,

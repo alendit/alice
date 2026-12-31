@@ -5,20 +5,22 @@ async function createGPU(canvas,revision,fail) {
   if (!adapter) throw Error('WebGPU isn’t available. Use a current version of Chrome with hardware acceleration, on HTTPS or localhost.');
   const device=await adapter.requestDevice(), queue=device.queue;
   device.lost.then(info=>fail(Error('WebGPU device lost. '+info.message)));
-  device.onuncapturederror=e=>fail(e.error);
+  device.onuncapturederror=e=>fail(Error(e.error.message));
   const context=canvas.getContext('webgpu'), format=navigator.gpu.getPreferredCanvasFormat();
   const module=device.createShaderModule({code:await (await fetch('stages.wgsl'+revision)).text()});
   const errors=(await module.getCompilationInfo()).messages.filter(m=>m.type==='error');
   if (errors.length) throw Error(errors.map(e=>e.lineNum+': '+e.message).join('\n'));
-  const ultra=await createUltra(device,format,revision);
+  const images=new Map();
+  const ultra=await createUltra(device,format,revision,images);
   const imageLayout=device.createBindGroupLayout({entries:[
-    {binding:0,visibility:2,texture:{}},{binding:1,visibility:2,sampler:{}},{binding:2,visibility:2,texture:{}}]});
+    {binding:0,visibility:2,texture:{}},{binding:1,visibility:2,sampler:{}}]});
   const stateLayout=device.createBindGroupLayout({entries:[{binding:0,visibility:3,
     buffer:{type:'uniform',hasDynamicOffset:true,minBindingSize:256}}]});
   const layout=device.createPipelineLayout({bindGroupLayouts:[stateLayout,imageLayout,imageLayout]});
-  const images=new Map(), pipelines=new Map(), samplers=new Map();
+  const pipelines=new Map(), samplers=new Map();
   const depthFormat='depth24plus-stencil8';
   let color,depth,width,height,vertices,states,uniform;
+  let viewMode=0;
   let comparing=false,original,originalDepth,paired=false,worldDrawn=false;
   function compare(on) {
     ultra.invalidate();
@@ -64,7 +66,10 @@ async function createGPU(canvas,revision,fail) {
       case 0x2801: bit=8;on=v!==0x2600 && v!==0x2601;break;
       default:return;
     }
-    const t=image(id); t.bits=on?t.bits|bit:t.bits&~bit; t.group=t.hiGroup=null;
+    const t=image(id); t.bits=on?t.bits|bit:t.bits&~bit; t.group=null;
+  }
+  function source(heap,id,w,h,at) {
+    image(id).source={w,h,src:heap.slice(at,at+4*w*h)};
   }
   function upload(heap,id,level,w,h,p,opaque) {
     const t=image(id);
@@ -84,20 +89,20 @@ async function createGPU(canvas,revision,fail) {
       pixels=pixels.slice(); const words=new Uint32Array(pixels.buffer);
       for (let i=0;i<words.length;i++) words[i]|=0xff000000;
     }
-    if (!level) ultra.upload(id,w,h,pixels);
+    if (!level) ultra.upload(t,id,w,h,pixels);
     queue.writeTexture({texture:t.texture,mipLevel:level},pixels,{bytesPerRow:w*4},[w,h]);
   }
   upload(new Uint8Array([255,255,255,255]),0,0,1,1,0,0);
-  function bind(id,high=false) {
+  function bind(id) {
     const t=images.get(id)?.texture?images.get(id):images.get(0);
-    const key=high?'hiGroup':'group';
+    const key='group';
     if (!t[key]) {
       const b=t.bits, filter=b&4?'nearest':'linear';
       if (!samplers.has(b)) samplers.set(b,device.createSampler({addressModeU:b&1?'clamp-to-edge':'repeat',
         addressModeV:b&2?'clamp-to-edge':'repeat',magFilter:filter,minFilter:filter,mipmapFilter:filter,
         lodMaxClamp:b&8?32:0,maxAnisotropy:(b&12)===8?4:1}));
       t[key]=device.createBindGroup({layout:imageLayout,entries:[
-        {binding:0,resource:(high?t.hi:t.texture).createView()},{binding:1,resource:samplers.get(b)},{binding:2,resource:t.texture.createView()}]});
+        {binding:0,resource:t.texture.createView()},{binding:1,resource:samplers.get(b)}]});
     }
     return t[key];
   }
@@ -106,11 +111,8 @@ async function createGPU(canvas,revision,fail) {
     'dst','one-minus-dst','src-alpha-saturated'];
   const factor=v=>v<2?(v?'one':'zero'):factors[v-0x300];
   const op=v=>({0:'zero',0x1e01:'replace',0x1e02:'increment-clamp',0x1e03:'decrement-clamp',0x150a:'invert'})[v]||'keep';
-  // GL_DST_COLOR / GL_SRC_COLOR: modulate the underlying surface, not a
-  // second coat of paint. Use the same classification for blending and LOD.
-  function detail(u,k) {return !u[k+6] && u[k+2]===0x306 && u[k+3]===0x300;}
-  function pipeline(u,f,k,scene) {
-    const key=(scene?'u':'r')+u.subarray(k,k+15).join(':');
+  function pipeline(u,f,k) {
+    const key=u.subarray(k,k+15).join(':');
     let result=pipelines.get(key);
     if (result) return result;
     const topology=['point-list','line-list',null,'line-strip','triangle-list','triangle-strip'][u[k]];
@@ -124,23 +126,11 @@ async function createGPU(canvas,revision,fail) {
       Object.assign(depthStencil,{stencilFront:face,stencilBack:face,stencilReadMask:u[k+8],stencilWriteMask:u[k+9]});
     }
     const targets=[{format,writeMask,blend:{color:blend,alpha:blend}}];
-    if (scene) {
-      // Multipass lightmaps and transparent sprites affect colour, never
-      // overwrite the primary surface that the rays must leave from.
-      const solid=u[k+6] && writeMask===15 && u[k+2]===1 && u[k+3]===0;
-      for (const format of ultra.targets) targets.push({format,writeMask:solid?15:0});
-      // Alice's detail stages modulate the underlying reflectance as
-      // dst*src + src*dst. Carry their detail into ray lighting as well as
-      // the original colour, without touching coverage, metal or normals.
-      if (detail(u,k) && writeMask===15) {
-        targets[3]={format:ultra.targets[2],writeMask:7,blend:{color:blend,alpha:{}}};
-      }
-    }
     result=device.createRenderPipeline({layout,primitive:{topology,cullMode},depthStencil,
       vertex:{module,entryPoint:'vs',buffers:[{arrayStride:32,attributes:[
         {shaderLocation:0,offset:0,format:'float32x3'},{shaderLocation:1,offset:12,format:'float32x4'},
         {shaderLocation:2,offset:28,format:'unorm8x4'}]}]},
-      fragment:{module,entryPoint:scene?'scene':'fs',targets}});
+      fragment:{module,entryPoint:'fs',targets}});
     pipelines.set(key,result); return result;
   }
   function buffer(old,n,usage) {
@@ -157,29 +147,15 @@ async function createGPU(canvas,revision,fail) {
     }
     if (n) queue.writeBuffer(vertices,0,heap,vp,n*32);
     const u=new Uint32Array(heap.buffer,dp,count*32), f=new Float32Array(heap.buffer,dp,count*32);
-    const s=new Float32Array(heap.buffer,sp,count*64);
-    if (ultra.glow && !ultra.active && s[15]!==0) color=ultra.bloom(color);
-    if (ultra.active) for (let i=0;i<count;i++) {
-      const k=i*32,idx=i*64+63,id=s[idx];
-      if (!id) continue;
-      const slot=u[k+17]===id?1:u[k+18]===id?2:0;
-      if (!slot) {
-        // Slot 3 marks an independently tiled detail pass with real mips.
-        s[idx]=detail(u,k) && (images.get(u[k+17])?.bits&8)?3:0;
-        continue;
-      }
-      s[idx]=ultra.request(images.get(id))?-slot:slot;
-    }
     queue.writeBuffer(states,0,heap,sp,count*256);
-    // Replay the exact same posed vertices, camera, textures, animation time
-    // and HUD. The left pass never requests a reconstruction or writes to
-    // Enhanced's depth, G-buffer or temporal history.
+    // A view replay is bracketed by AliceRasterView. HUD, menus and sprites
+    // outside that bracket continue to reach both independent colour targets.
     const encoder=device.createCommandEncoder();
-    if (original) draw(encoder,original,originalDepth,false,heap,sp,u,f,s,count);
-    draw(encoder,color,depth,ultra.active,heap,sp,u,f,s,count);
+    if (original && viewMode!==2) draw(encoder,original,originalDepth,heap,sp,u,f,count);
+    if (viewMode!==1) draw(encoder,color,depth,heap,sp,u,f,count);
     queue.submit([encoder.finish()]);
   }
-  function draw(encoder,target,z,scene,heap,sp,u,f,s,count) {
+  function draw(encoder,target,z,heap,sp,u,f,count) {
     const view=target.createView(), depthView=z.createView();
     let pass,previous;
     for (let i=0;i<count;i++) {
@@ -187,7 +163,7 @@ async function createGPU(canvas,revision,fail) {
       if (!pass || clear) {
         pass?.end(); previous=null;
         pass=encoder.beginRenderPass({colorAttachments:[{view,storeOp:'store',loadOp:clear&0x4000?'clear':'load',
-          clearValue:new Float32Array(heap.buffer,sp+i*256+128,4)},...(scene?ultra.attachments():[])],depthStencilAttachment:{view:depthView,
+          clearValue:new Float32Array(heap.buffer,sp+i*256+128,4)}],depthStencilAttachment:{view:depthView,
           depthLoadOp:clear&256?'clear':'load',depthStoreOp:'store',depthClearValue:f[k+25],
           stencilLoadOp:clear&1024?'clear':'load',stencilStoreOp:'store',stencilClearValue:u[k+16]}});
         pass.setVertexBuffer(0,vertices);
@@ -197,14 +173,13 @@ async function createGPU(canvas,revision,fail) {
       const right=Math.min(width,x+(u[k+29]|0)),top=Math.min(height,y+(u[k+30]|0));
       x=Math.max(0,x); y=Math.max(0,y);
       if (right<=x || top<=y) continue;
-      const p=pipeline(u,f,k,scene);
+      const p=pipeline(u,f,k);
       if (p!==previous) { pass.setPipeline(p); previous=p; }
       pass.setViewport(f[k+21],height-f[k+22]-f[k+24],f[k+23],f[k+24],f[k+25],f[k+26]);
       pass.setScissorRect(x,height-top,right-x,top-y);
       pass.setStencilReference(u[k+16]);
       pass.setBindGroup(0,uniform,[i*256]);
-      const slot=scene?s[i*64+63]:0;
-      pass.setBindGroup(1,bind(u[k+17],slot===-1)); pass.setBindGroup(2,bind(u[k+18],slot===-2));
+      pass.setBindGroup(1,bind(u[k+17]));pass.setBindGroup(2,bind(u[k+18]));
       pass.draw(u[k+20],1,u[k+19]);
     }
     pass.end();
@@ -214,7 +189,6 @@ async function createGPU(canvas,revision,fail) {
     color=ultra.finish(color,depth,...args);
   }
   function present(gameplay) {
-    color=ultra.bloom(color);
     output(!!(original && gameplay && worldDrawn));
     worldDrawn=false;
     const encoder=device.createCommandEncoder(),texture=context.getCurrentTexture();
@@ -227,7 +201,6 @@ async function createGPU(canvas,revision,fail) {
   const captures=new Set();
   async function snapshot(fs,file,w,h) {
     if (!/^(save|screenshots)\/[\w .-]+\.tga$/i.test(file)) return;
-    color=ultra.bloom(color);
     // A regular comparison screenshot includes both complete views. Keep
     // save-slot previews single-view so their 4:3 crop stays on the player.
     const slot=file.startsWith('save/'),pair=!slot && !!original;
@@ -267,6 +240,8 @@ async function createGPU(canvas,revision,fail) {
     const p=snapshot(...args).catch(e=>console.warn('Could not save screenshot:',e.message));
     captures.add(p);p.finally(()=>captures.delete(p));
   }
-  return {size,compare,reset,remove,upload,parameter,submit,present,capture,world:ultra.world,begin:ultra.begin,accents:ultra.accents,resolve,captured:()=>Promise.all(captures),
-    drain:()=>queue.onSubmittedWorkDone()};
+  return {size,compare,reset,remove,upload,source,parameter,submit,present,capture,resolve,
+    view(i){viewMode=i;},resetWorld:ultra.resetWorld,mesh:ultra.mesh,material:ultra.material,
+    sources:ultra.sources,panes:ultra.panes,world:ultra.world,captured:()=>Promise.all(captures),
+    timing:ultra.timing,drain:()=>queue.onSubmittedWorkDone()};
 }

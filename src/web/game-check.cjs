@@ -7,7 +7,22 @@ const path=require('node:path');
 const site=path.resolve(__dirname,'../../build/web/site');
 const {files,checkSite}=require('./site-check.cjs');
 // Serve the production bundle at a project path, as on GitHub Pages.
-const base='https://alice.invalid/alice/';
+// Chrome's nested dedicated worker fetches bypass Playwright interception.
+// Route normal page/game GETs below; expose only these worker files on the
+// loopback interface, never the project directory or a player's game files.
+const http=require('node:http');
+async function workerServer(requests) {
+  const allowed=new Set(['materials.js','profiles.js','intrinsic.js','intrinsic.wasm']);
+  const server=http.createServer((req,res)=>{
+    const name=req.url.split('?')[0].replace(/^\/alice\//,'');
+    if (req.method!=='GET'||!allowed.has(name)||!files.has(name)) {res.writeHead(404);res.end();return;}
+    requests.add(name);
+    res.writeHead(200,{'Content-Type':name.endsWith('.js')?'application/javascript':'application/wasm'});
+    res.end(fs.readFileSync(path.join(site,name)));
+  });
+  await new Promise((ok,no)=>server.once('error',no).listen(0,'127.0.0.1',ok));
+  return server;
+}
 
 // Chromium exposes a real FileSystemHandle through drag and drop. Substitute
 // only the first OS picker, never the permission, read, save, or restore APIs.
@@ -49,6 +64,7 @@ async function play(browser,file) {
     assert.equal(page.workers().length,0);
   }
   const errors=[],log=[],requests=new Set();
+  const server=await workerServer(requests),base='http://127.0.0.1:'+server.address().port+'/alice/';
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());else log.push(m.text());});
   await page.route('**/*',route=>{
@@ -122,7 +138,9 @@ async function play(browser,file) {
     await press('Enter');await wait(950);await click(445,165);await click(275,164);await click(760,625);
     await until('play');assert(log.some(t=>t.includes('Loading game...gvillage')));
     assert(requests.has('fgame.wasm') && requests.has('cgame.wasm'));
-    for (const f of ['lighting.wgsl','resolve.wgsl','reconstruct.wgsl','sr.bin']) assert(requests.has(f));
+    for (const f of ['scene.wgsl','paint.wgsl','primary.wgsl','lighting.wgsl','resolve.wgsl','lens.wgsl',
+                     'materials.js','profiles.js','intrinsic.wasm','reconstruct.wgsl','sr.bin']) assert(requests.has(f),f);
+    assert(!log.some(t=>t.startsWith('Material worker stopped')));
     assert.equal(requests.has('paks.wasm'),!fs.statSync(file).isDirectory());
     console.log('Reopened with the saved grant, loaded Village through Load/Save. Only site GETs.');
     // Unlike native DLLs the WASM modules stay resident. A single level or a
@@ -155,7 +173,7 @@ async function play(browser,file) {
     assert.deepEqual(errors,[]);
   } catch(e) {
     console.error(await mode(),await page.locator('#status').textContent(),errors,log.slice(-4));throw e;
-  } finally {await page.context().close();}
+  } finally {await page.context().close();server.close();}
 }
 (async()=>{
   checkSite(site);

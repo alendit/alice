@@ -1863,7 +1863,7 @@ void R_AddTikiSurfaces( trRefEntity_t *ent ) {
 			shader = tr.shaders[dsurf->hShader[0]];
 		}
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
         // Ray-only model descriptors are copied immediately; do not overwrite
         // the ring still referenced by normal draw commands.
         if (aliceRaySubmission) {

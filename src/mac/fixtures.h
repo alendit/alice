@@ -2,7 +2,7 @@
 // CPU light tree. Links use 1-based node indices; a nonzero key is a leaf.
 // A leaf owns a conditional triangle CDF, not a proxy point light. Only its
 // proposal changes: the selected point still sees the real mask and geometry.
-#include <simd/simd.h>
+#include "scene_math.h"
 #include <algorithm>
 #include <map>
 #include <unordered_map>

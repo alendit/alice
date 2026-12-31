@@ -33,7 +33,7 @@ void R_ToggleSmpFrame( void ) {
 	}
 
 	backEndData[tr.smpFrame]->commands.used = 0;
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
     backEndData[tr.smpFrame]->rayUsed = 0;
 #endif
 

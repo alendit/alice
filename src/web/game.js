@@ -139,7 +139,8 @@ async function boot({source,canvas,graphics:initial}) {
         if (state<0) return quit();
         syncGraphics(); // Include changes made in the game console.
         if (state!==previous) {postMessage({state});previous=state;}
-        pending++; gpu.drain().then(()=>pending--,fail);
+        const sample=gpu.timing();
+        pending++;gpu.drain().then(()=>{pending--;sample?.(game._WebPace);}).catch(fail);
       }
       requestAnimationFrame(frame);
     } catch (e) {fail(e);}

@@ -27,7 +27,7 @@ later in **Options** at the bottom right of the title or pause menu.
 
 * **Original** — the game's textures and stage lighting, rendered with WebGPU.
 * **Enhanced** (default) — the browser Ultra renderer, with reconstructed
-  textures and hybrid ray lighting.
+  textures, ray-traced lighting, reflections and HDR glow.
 * **Side-by-Side** — Original on the left, Enhanced on the right. One game,
   camera, clock and set of controls. Both panes show the full camera view;
   menus, the console and movies stay full-size. This mode costs more GPU
@@ -65,7 +65,7 @@ the menu. Keyboard and mouse are the primary desktop controls.
 
 ### Saves and local files
 
-* Nothing is uploaded. Only the site code is fetched. The picker reads an
+* Nothing is uploaded. The site supplies the engine, shaders and reconstruction model, not game data. The picker reads an
   allowlist of matching files. No native executable, user config, extra mod,
   or existing save from the selected directory is mounted.
 * Open the same address (including the port) in the same Chrome profile.
@@ -92,7 +92,7 @@ the menu. Keyboard and mouse are the primary desktop controls.
 
 ## Build and check
 
-Run from the repository root with CMake 3.22+, Node.js and the
+Run from the repository root with CMake 3.22+, Python 3, Node.js and the
 [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html).
 Install and activate **4.0.23** in the SDK directory and source `emsdk_env.sh`
 in your shell. CI uses the same SDK version. The optional ZIP loader reuses
@@ -140,10 +140,13 @@ sound to Web Audio. This is not the native reverb implementation.
 
 ## Browser Ultra
 
-`raster.cpp`, `gpu.js` and `stages.wgsl` render the running game's posed
-actors, animated stages, effects, cinematics and HUD. **Original** keeps that
-WebGPU raster path with the game's lighting, anisotropic filtering and cubic
-magnification. **Enhanced** (`r_webUltra 1`, `0` for Original, `2` for Side-by-Side) adds:
+**Original** renders the game’s own stages on WebGPU (`raster.cpp`, `gpu.js`,
+`stages.wgsl`). **Enhanced** uses the same scene compiler, geometry refinement,
+light tree and frame-budget controller as [Ultra on Mac](../../docs/mac-path-tracing.md).
+It replaces the 3D world pass, not the UI, video player or game simulation.
+The console variable `r_webUltra` selects Original (`0`), Enhanced (`1`), or
+Side-by-Side (`2`). No native packs, Python environment or training step are
+needed to play.
 
 * **Local 4× neural reconstruction.** `reconstruct.wgsl` runs an eight-layer RGB
   student trained against 4× Remacri. The 251,056 weights in `sr.bin` occupy
@@ -164,31 +167,41 @@ magnification. **Enhanced** (`r_webUltra 1`, `0` for Original, `2` for Side-by-S
   The current level's additional textures have a 256 MiB GPU residency budget,
   not an upfront reservation, download or disk cache. Inactive textures can
   be evicted. If all slots are in use the remaining draws keep native textures.
-* **Material filtering.** Both texture slots use the original alpha coverage
-  and anisotropic mip sampling. Directional filtering reduces isolated specks
-  without sharpening distant mips. The game’s separate grain layer is filtered
-  in its own coordinates. Normal perturbations fade as the pixel footprint grows.
-  During movement the renderer reprojects only unlit, static world paint at
-  display resolution. The 4×4 cubic footprint must match material and depth;
-  actors, animated surfaces, cutouts, glow and UI never enter that history.
-  Its two buffers use 16 bytes per display pixel (about 14 MiB at 720p).
-* **Hybrid ray lighting.** `scene.c` takes the engine's loaded world, authored
-  lights, materials and poses. `rays.cpp` builds a static triangle tree and
-  a second tree of visible moving objects. World visibility and animation use
-  the existing raster stages. `lighting.wgsl` traces shadows and a secondary
-  diffuse or glossy ray, reprojects previous samples, and integrates local
-  scattering. `resolve.wgsl` denoises the ray grid separately from the texture
-  color, then combines lighting with the original baked fill
-  and detail stages, exposure, highlight roll-off and saturation. Glow is
-  applied before the HUD. A moving spark follows its original sprite, while
-  the extra motes require a positive static light inside actual lamp glass.
-* **Tradeoffs.** This is not the native Metal integrator. It uses a smaller
-  lighting grid, one bounce, compact secondary-hit paint and a per-cell
-  shortlist of static lights. Off-camera moving models aren't in the ray tree.
-  The browser keeps the engine's own sky, portals and translucent effects;
-  it doesn't trace transmitted rays, use native geometric displacement or
-  reproduce every offline material. Fast movement may reveal noise or brief
-  changes in detail. Frame rate depends on GPU, scene and resolution.
+* **Materials and relief.** A second worker (`materials.js`, `intrinsic.cpp`)
+  estimates illumination, slopes, roughness and metal coverage from original
+  pixels, not sharpened artwork. It uses the same surface profiles as the
+  offline tools, exported at build time from `tools/surface_profiles.py`.
+  Structural recipes add height fields for eligible materials. The worker
+  builds one sheet at a time; the renderer swaps in a complete set of maps
+  between frames. These are transient work buffers, not another installation.
+* **Geometry.** The shared `src/mac/scene.c` and `geometry.cpp` compile material
+  layers and refine meshes in WebAssembly. `rays.cpp` builds a static tree once
+  and rebuilds a linear tree for posed geometry, including off-camera shadow
+  casters. `primary.wgsl` rasterizes camera hits at display resolution, traces
+  relief through eligible surfaces and evaluates the material with `paint.wgsl`.
+* **Lighting.** `direct.wgsl` and `lighting.wgsl` trace up to two bounces,
+  including direct and indirect light, emissive geometry, reflections,
+  transmission through water and glass, and participating media. Original
+  lightmaps calibrate six scene-wide values once. They are **not** added to
+  the traced image. Fences, lamp struts and other details without a usable
+  lighting sample get a direct shadow test instead of the background color.
+* **Reconstruction and Looking Glass.** Diffuse and glossy light keep separate
+  histories. Reprojection checks the old pose, reflected object, surface and
+  light changes. `resolve.wgsl` filters illumination separately from static
+  paint. `lens.wgsl` combines local scattering, glass, sparks and bloom before
+  the camera response and HUD. Early frames, cuts and fast movement can still
+  expose noise or changes in detail.
+
+### Where the browser differs
+
+WebGPU uses a software ray tree, not Metal’s hardware ray queries. To keep the
+controls responsive, the browser adjusts the number of lighting samples to
+recent frame times, not the strength of the lights or the resolution of the
+camera, textures or HUD. At 16:9 the lighting grid ranges from 160×90 to
+320×180. Frame rates vary by scene, GPU and browser. The browser uses compact
+64×64 tiles for secondary rays, a smaller reconstruction network and lighter
+height generation (up to 512 pixels per axis) rather than the offline Ultra
+packs. Fine texture detail, reflections and noise can differ from Metal.
 
 ### Optional: retrain the browser student
 

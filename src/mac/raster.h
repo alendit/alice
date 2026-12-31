@@ -9,7 +9,8 @@ extern "C" {
 #endif
 #ifdef __EMSCRIPTEN__
 // The browser uses the same stage ABI, never the GL reference path.
-enum { aliceNative = 1, aliceCompare = 0 };
+enum { aliceNative = 1 };
+extern int aliceCompare;
 #else
 extern int aliceNative, aliceCompare;
 #endif

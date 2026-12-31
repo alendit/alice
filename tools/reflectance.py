@@ -5,7 +5,6 @@ log-illumination estimate is consequently half a linear log exposure. This is
 a constrained prior, not a recovery of ground truth from a single image.
 """
 from collections import defaultdict
-from dataclasses import dataclass
 from pathlib import PurePosixPath
 import re
 import struct
@@ -14,65 +13,7 @@ import numpy as np
 from PIL import Image
 
 from augment import ftx
-
-
-@dataclass(frozen=True)
-class Response:
-    rough: float             # perceptual GGX roughness
-    metal: float             # effective conductor coverage, not brightness
-    relief: float            # cap per tangent slope, before renderer scale
-    light: float             # fraction of estimated illumination to remove
-    glint: float = 0         # fraction of plausible painted highlights to remove
-
-
-PROFILES = {
-    'paint':    Response(.76, 0, .065, .12),
-    'art':      Response(.74, 0, .015, 0),
-    'skin':     Response(.62, 0, 0, 0),
-    'hair':     Response(.55, 0, .045, 0),
-    'fabric':   Response(.87, 0, .055, .16),
-    'leather':  Response(.58, 0, .10, .22, .10),
-    'bone':     Response(.63, 0, .09, .18, .07),
-    'stone':    Response(.79, 0, .32, .40, .10),
-    'brick':    Response(.78, 0, .28, .34, .08),
-    'tile':     Response(.48, 0, .12, .20, .17),
-    'marble':   Response(.40, 0, .055, .20, .19),
-    'wood':     Response(.64, 0, .21, .32, .12),
-    'bark':     Response(.84, 0, .34, .41, .06),
-    'ground':   Response(.89, 0, .26, .36),
-    'organic':  Response(.74, 0, .19, .25, .08),
-    'ice':      Response(.35, 0, .10, .18, .18),
-    'alloy':    Response(.40, .80, .115, .31, .30),
-    'weathered':Response(.51, .67, .145, .34, .23),
-    'coated':   Response(.51, .09, .085, .16, .15),
-}
-
-# Review takes precedence over noisy detail hints. E.g. checkerboard uses
-# detail_metal03; the queen's organic surfaces are not conventional masonry.
-REVIEW = {
-    'enlarged/dirt_wall1_4': 'ground', 'enlarged/dirt_wall2_9': 'ground',
-    'enlarged/drt_loose1_1': 'ground', 'enlarged/rock_06': 'stone',
-    'enlarged/bark_01': 'bark', 'enlarged/bark3_1': 'bark',
-    'metal/metal1_33': 'weathered', 'metal/metal1_2sh': 'weathered',
-    'metal/bmetal1_1': 'weathered', 'metal/gear_metal1_1sh': 'weathered',
-    'metal/brn_01': 'alloy', 'metal/bras_old03': 'alloy',
-    'wall/brmetal1_1': 'weathered', 'wall/brmetal1_2': 'weathered',
-    'wall/brmetal1_3': 'weathered', 'wall/brick_moss1_1': 'brick',
-    'floor/tile1_1': 'tile', 'floor/carpet1_2': 'fabric',
-    'natural/rock_wall2_1': 'stone', 'natural/rok_lvaxl02_or': 'stone',
-    'natural/cave_01': 'stone', 'chess/bw_shortpost_base1_2': 'stone',
-    'chess/bw_brick5_4': 'brick', 'chess/checkerbrd1_1': 'tile',
-    'chess/bw_marble1_4_sm': 'marble', 'wood/wood_beam1_3': 'wood',
-    'wood/wood_beam1_4': 'wood', 'wood/gry_wood1_5': 'wood',
-    'wood/rwood1_7': 'wood', 'detail/gear04_2sh': 'alloy',
-    'queen/q_wall1_1': 'organic', 'queen/q_brick1_1': 'organic',
-}
-HERO = {'blinkface': 'skin', 'body3': 'skin', 'body': 'fabric', 'body2': 'fabric',
-        'bowstraps': 'fabric', 'hair': 'hair', 'r_arm': 'skin', 'skull': 'bone',
-        'g_face': 'skin', 'g_arm': 'skin', 'rage_face': 'skin', 'rage_arm': 'skin', 'ragehair': 'hair',
-        'backhorns': 'bone', 'rage_claw': 'skin', 'grasshoppertea/headgear/skin01': 'organic'}
-HINTS = {'iced': 'ice', 'carpet': 'fabric', 'grass': 'organic', 'viny': 'organic',
-         'smooth': 'paint', 'metal': 'coated', 'jumble': 'paint'}
+from surface_profiles import HERO, HINTS, MOTIFS, PROFILES, PROTECTED, REVIEW
 
 
 def detail_hints(shaders):
@@ -109,15 +50,10 @@ def profile(name, hints):
     short = name[len('textures/'):-4]
     if short in REVIEW:
         return REVIEW[short], 'review'
-    if re.search('painting|window|wndw|sign|glow|fire|wallpaper|picture|light|glass|starfield|clockface|mural|write|faces|bulb|lava|unlit', stem):
+    if re.search(PROTECTED, stem):
         return 'art', 'protected paint'
     # A specific paint name beats a generic material detail (especially metal).
-    for pattern, kind in (
-        ('checkerbrd', 'tile'), ('marb', 'marble'), ('carpet|curtain', 'fabric'),
-        ('bark|birch|root_', 'bark'), ('wood|^wod_|charred_wd', 'wood'),
-        ('brick|brk', 'brick'), ('rock|stone|concrete|cement|^rok_|cave|stalag', 'stone'),
-        ('dirt|drt|muddy', 'ground'), ('^ice', 'ice'), ('^til[e_]|roof_tile', 'tile'),
-        ('rust|brmetal|bmetal|pot_metal', 'weathered'), ('bronze|bras|gear|screw|iron|metal|^irn_', 'alloy')):
+    for pattern, kind in MOTIFS:
         if re.search(pattern, stem):
             return kind, 'motif'
     if family == 'metal':

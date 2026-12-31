@@ -885,7 +885,7 @@ void R_Sphere_InitLights( void ) {
 	}
 }
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
 #include "metal.h"
 void AliceGetEnvironment(AliceEnvironment *env) {
     VectorScale(ambientlight,1.0f/255.0f,env->ambient);

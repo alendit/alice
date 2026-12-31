@@ -1,10 +1,8 @@
 // tr_map.c
 
 #include "tr_local.h"
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
 #include "metal.h"
-#elif defined(__EMSCRIPTEN__)
-#include "../web/scene.h"
 #endif
 
 /*
@@ -1318,7 +1316,7 @@ static	void R_LoadSurfaces( gamelump_t *surfs, gamelump_t *verts, gamelump_t *in
 	int			i;
 
 	patchError = r_subdivisions->value;
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
 	patchError = AliceMapGeometry( patchError );
 #endif
 	numFaces = 0;
@@ -1381,8 +1379,14 @@ static	void R_LoadSurfaces( gamelump_t *surfs, gamelump_t *verts, gamelump_t *in
 
 	R_FixSharedVertexLodError();
 
-#ifdef __APPLE__
-	if ( aliceCompare && numMeshes && patchError != r_subdivisions->value ) {
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
+	// The web game can switch to Original at any time without a map reload.
+#ifdef __EMSCRIPTEN__
+	const int keepOriginal = 1;
+#else
+	const int keepOriginal = aliceCompare;
+#endif
+	if ( keepOriginal && numMeshes && patchError != r_subdivisions->value ) {
 		// Run the original patch pipeline, including seam stitching and LOD
 		// propagation, on a separate surface table. Non-grids remain shared.
 		msurface_t *configured = s_worldData.surfaces;
@@ -1982,11 +1986,7 @@ void RE_LoadWorldMap( const char *name ) {
 	R_Sphere_InitLights();
 #if defined(__APPLE__) || defined(__EMSCRIPTEN__)
 	R_LoadLump( h, &header.lumps[ LUMP_LIGHTDEFS ], &lump );
-#ifdef __EMSCRIPTEN__
-	WebWorld( lump.buffer, lump.length );
-#else
 	AliceSceneReset( lump.buffer, lump.length );
-#endif
 	R_FreeLump( &lump );
 #endif
 

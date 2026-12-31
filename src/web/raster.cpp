@@ -22,7 +22,7 @@ struct State {
     Matrix projection, model;
     Color fog, clip, params;
     unsigned flags[4];
-    Color basis[3],paint; // reuse the alignment padding for perspective draws
+    float padding[16]; // WebGPU dynamic uniform alignment
 };
 // First 16 words are pipeline state. The remaining fields are the per-draw
 // reference, texture IDs, viewport, scissor, and range into the vertex buffer.
@@ -37,7 +37,7 @@ struct Draw {
 static_assert(sizeof(Vertex)==32 && sizeof(State)==256 && sizeof(Draw)==128,"WebGPU layout");
 struct Raster {
     Matrix matrix[2]={identity,identity};
-    Color basis[3]={},paint={};
+    int view=ALICE_BOTH;
     std::vector<Matrix> stack[2];
     struct {float originX,originY,width,height,znear,zfar;} viewport={0,0,1,1,0,1};
     int rect[4]={};
@@ -89,7 +89,6 @@ void draw(GLenum primitive,int count,const void *indices=nullptr,GLenum type=0) 
     State s={r->matrix[1],r->matrix[0],r->fogColor,r->clip?r->plane:Color{0,0,0,1},
              {r->fog?r->fogEnd:0,r->alphaRef,r->stipple && kind<=GL_LINE_STRIP?r->repeat:0,r->pattern},
              {a.enabled?a.mode:0,b.enabled?b.mode:0,r->alpha?r->alphaFunc:0,a.op}};
-    memcpy(s.basis,r->basis,sizeof(s.basis)); s.paint=r->paint;
     r->states.push_back(s);
     unsigned first=r->vertices.size();
     Draw d={kind,r->mask,r->blend?r->src:GL_ONE,r->blend?r->dst:GL_ZERO,r->cull?r->cullSide:0,
@@ -134,15 +133,12 @@ void multiply(Matrix &a,const Matrix &b) {
     a=c;
 }
 } // namespace
-void WebPaint(float kind,float roughness,float metal,unsigned texnum) {
-    r->paint={kind,roughness,metal,(float)texnum};
-}
-void WebBasis(const float *view) {
-    flush();
-    r->paint={};
-    if (!view) return;
-    for (int i=0;i<3;i++) r->basis[i]={view[4*i],view[4*i+1],view[4*i+2],0};
-    EM_ASM({Module.gpu.begin();});
+void WebFlush() { flush(); }
+int AliceOriginalView() { return r->view==ALICE_ORIGINAL_VIEW || !WebUltra(-1); }
+void AliceRasterView(int view) {
+    if (view==r->view) return;
+    flush(); r->view=view;
+    EM_ASM({Module.gpu.view($0);},view);
 }
 void AliceRasterStop() { flush(); EM_ASM({Module.gpu.reset();}); storage=Raster{}; }
 void AliceRasterSize(int w,int h,int,int) { flush(); EM_ASM({Module.gpu.size($0,$1);},w,h); }

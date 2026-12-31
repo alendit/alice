@@ -1,5 +1,8 @@
 #include "tr_local.h"
 #include "metal.h"
+#ifdef __EMSCRIPTEN__
+#include "../web/scene.h"
+#endif
 
 // The secondary scene includes submitted poses outside the primary frustum.
 // This port runs renderer submission and tessellation on the main thread.
@@ -115,6 +118,9 @@ void AliceSceneReset(const void *defs,int size) {
     ao=ri.Cvar_Get("r_rtAO","1",0);
 }
 static int queueEnabled(void) {
+#ifdef __EMSCRIPTEN__
+    if (!WebUltra(-1)) return 0;
+#endif
     return aliceNative && mode && mode->integer>0 && ready>=0 && offscreen->integer &&
         !tr.viewParms.isPortal && !tr.skyRendering && !(tr.refdef.rdflags&RDF_NOWORLDMODEL);
 }
@@ -621,7 +627,12 @@ static void surface(const msurface_t *s) {
     }
 }
 static int buildScene(void) {
+#ifdef __EMSCRIPTEN__
+    // Material maps are reconstructed on demand from the engine's own uploads.
+    ultraMaterials=1;
+#else
     ultraMaterials=!Q_stricmp(gameFolder->string,"ultra");
+#endif
     if (relief && !ultraMaterials) ri.Printf(PRINT_WARNING,"Relief needs +set fs_game ultra and tools/relief.py; keeping existing surfaces.\n");
     if (!AliceMetalBegin(ultraMaterials,geometry,relief,lighting,bloom,motes)) return -1;
     memset(staticLayer,0,sizeof(staticLayer)); numMovingLayers=0;
@@ -690,6 +701,12 @@ void AliceLightList(const float *p,unsigned ids[8]) {
 void AliceSceneStart(void) {
     collecting=0;
     int sky=backEnd.viewParms.isSkyView;
+#ifdef __EMSCRIPTEN__
+    // Preserve the actual animated portal sky in the raster background.
+    const viewParms_t *view=&backEnd.viewParms;
+    if (!WebUltra(-1) || sky || view->viewportX || view->viewportY ||
+        view->viewportWidth!=glConfig.vidWidth || view->viewportHeight!=glConfig.vidHeight) return;
+#endif
     if (!aliceNative || !mode || mode->integer<=0 || ready<0 || backEnd.viewParms.isPortal || (sky && mode->integer<9) || !tr.world ||
         !tr.world->bmodels || backEnd.refdef.rdflags & RDF_NOWORLDMODEL) return;
     if (!ready) ready=buildScene();

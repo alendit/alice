@@ -173,7 +173,7 @@ int R_CullLocalBoxOffset (vec3_t offset, vec3_t bounds[2]) {
 	int			anyBack;
 	int			front, back;
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
     if (aliceRaySubmission) return CULL_IN;
 #endif
 	if ( r_nocull->integer ) {
@@ -266,7 +266,7 @@ int R_CullPointAndRadius( vec3_t pt, float radius )
 	cplane_t	*frust;
 	qboolean mightBeClipped = qfalse;
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
     if (aliceRaySubmission) return CULL_IN;
 #endif
 	if ( r_nocull->integer ) {
@@ -1324,7 +1324,7 @@ void R_AddDrawSurf( surfaceType_t *surface, shader_t *shader,
 				   int fogIndex, int dlightMap ) {
 	int			index;
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
     if (aliceRaySubmission) {
         AliceQueueSurface(surface,shader);
         return;
@@ -1442,7 +1442,7 @@ void R_AddEntitySurfaces (void) {
 		  tr.currentEntityNum++ ) {
 		ent = tr.currentEntity = &tr.refdef.entities[tr.currentEntityNum];
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
         int before=tr.refdef.numDrawSurfs;
         ent->rayCandidate=qfalse;
 #endif
@@ -1545,12 +1545,12 @@ void R_AddEntitySurfaces (void) {
 		default:
 			ri.Error( ERR_DROP, "R_AddEntitySurfaces: Bad reType" );
 		}
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
         if (ent->e.reType==RT_MODEL && tr.currentModel && before==tr.refdef.numDrawSurfs &&
             (tr.currentModel->type==MOD_TIKI || tr.currentModel->type==MOD_MESH)) ent->rayCandidate=qtrue;
 #endif
 	}
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
     // Visible poses have first claim on the skeleton cache.
     AliceQueueCulledModels();
 #endif
@@ -1708,7 +1708,7 @@ void R_RenderView (viewParms_t *parms) {
 	tr.viewCount++;
 
 	tr.viewParms = *parms;
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
     tr.viewParms.raySurfaces=backEndData[tr.smpFrame]->raySurfaces+backEndData[tr.smpFrame]->rayUsed;
     tr.viewParms.numRaySurfaces=0;
 #endif

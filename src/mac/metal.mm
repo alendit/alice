@@ -13,6 +13,7 @@
 #include "metal.h"
 #include "geometry.h"
 #include "fixtures.h"
+#include "surface.h"
 #include "pacing.h"
 #include "stage-timing.h"
 #include <array>
@@ -1793,21 +1794,8 @@ unsigned AliceMetalImage(unsigned texture,unsigned w,unsigned h,unsigned cutoff,
     auto id=(unsigned)s->images.size();
     s->images.push_back(uint4{(unsigned)offset,tw,th,0});
     AliceReadDetail(id,name);
-    if (s->look && name) {
-        // Only designated fixtures get a luminous glass mask. Never infer
-        // emission from e.g. a bright apron, white paint or a specular draw.
-        if (strcasestr(name,"/lamp_wall") || strcasestr(name,"/lamp_floor") || strcasestr(name,"/lantern"))
-            s->roles[id]=0xffffffffu;
-        // Each cluster of these spotted caps has its own violet BSP point
-        // light. Other mushrooms (including the red caps) are ordinary props.
-        else if (!strcasecmp(name,"models/mushroom02/skin01.tga")) s->roles[id]=0xfffffffau;
-        // Match the supplied UV sheets, not similarly named skins, props,
-        // overlays or power-up variants. Roles must match look.metal.
-        else if (!strcasecmp(name,"models/alice/body3.tga")) s->roles[id]=0xfffffffdu;
-        else if (!strcasecmp(name,"models/alice/blinkface.tga")) s->roles[id]=0xfffffffcu;
-        else if (!strcasecmp(name,"models/alice/hair.tga")) s->roles[id]=0xfffffffbu;
-        else if (!strncasecmp(name,"models/alice/",13) || !strncasecmp(name,"models/characters/",18))
-            s->roles[id]=0xfffffffeu;
+    if (s->look) {
+        if (unsigned role=alicescene::role(name)) s->roles[id]=role;
     }
     if (s->relief && !s->staticCount && !cutoff && !strncasecmp(name,"textures/",9))
         AliceReadRelief(id,name);
@@ -1882,19 +1870,10 @@ void AliceMetalTriangle(const AliceVertex v[3],unsigned entity,unsigned triangle
     // Resolve only the first vertex's flat attributes. A material image can also
     // be used by a transparent or animated program; that use must not inherit depth.
     first.relief=0;
-    bool eligible=false;
-    if (!entity && s->relief && !v->emission && !(v->flags&(511|512|1024|2048|4096|8192|16384|32768)) &&
-        !v->scroll[0] && !v->scroll[1] && !(v->layers&ALICE_UNLIT_STACK)) {
+    bool eligible=!entity && s->relief && alicescene::reliefBase(*v,s->layers.data(),s->layers.size());
+    if (eligible) {
         auto it=s->reliefMaps.find(v->diffuse);
-        bool base=!v->layers;
-        if (v->layers && v->layers<=s->layers.size()) {
-            auto &l=s->layers[v->layers-1];
-            const float *m=l.transform[0],*d=l.offset[0];
-            base=l.image[0]==v->diffuse && m[0]==1 && !m[1] && !m[2] && m[3]==1 &&
-                 !d[0] && !d[1] && !d[2] && !d[3] && !(l.blend[0]&(8|16));
-        }
-        eligible=base;
-        if (it!=s->reliefMaps.end() && base) {
+        if (it!=s->reliefMaps.end()) {
             bool traced=s->relief==ALICE_TRACED && v->relief;
             first.relief=it->second|(traced ? 0u : 0x80000000u);
             s->reliefFaces+=traced;

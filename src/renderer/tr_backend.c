@@ -1,8 +1,6 @@
 #include "tr_local.h"
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
 #include "metal.h"
-#elif defined(__EMSCRIPTEN__)
-#include "../web/scene.h"
 #endif
 
 backEndData_t	*backEndData[SMP_FRAMES];
@@ -672,7 +670,7 @@ static void RB_DrawStages( drawSurf_t *drawSurfs, int numDrawSurfs, int overlays
 			R_DecomposeSort( drawSurf->sort, &entityNum, &shader, &fogNum, &dlighted );
 		}
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
         if (overlays && !AliceSceneOverlay(shader,entityNum)) {
             oldSort=(unsigned)-1;
             continue;
@@ -738,7 +736,7 @@ static void RB_DrawStages( drawSurf_t *drawSurfs, int numDrawSurfs, int overlays
 			oldEntityNum = entityNum;
 		}
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
         if (!AliceSceneReplacement())
 #endif
 		if ( backEnd.currentEntity->e.tiki && shader->needsLighting ) {
@@ -769,7 +767,7 @@ static void RB_DrawStages( drawSurf_t *drawSurfs, int numDrawSurfs, int overlays
 #if 0
 	RB_DrawSun();
 #endif
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
     if (AliceSceneReplacement()) return; // trace before drawing any flares/effects
 #endif
 	// darken down any stencil shadows
@@ -783,7 +781,7 @@ static void RB_DrawStages( drawSurf_t *drawSurfs, int numDrawSurfs, int overlays
 
 void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
     RB_DrawStages(drawSurfs,numDrawSurfs,0);
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
     if (AliceSceneReplacement()) {
         // On success use the traced depth for native overlay stages. On a
         // resource failure replay the full native renderer, including lighting.
@@ -858,7 +856,7 @@ const void	*RB_DrawSurfs( const void *data ) {
 
 	cmd = (const drawSurfsCommand_t *)data;
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
 	// Replay only the frozen render list. No second client tick, entity
 	// simulation, input, animation clock or path history on the left.
 	if ( aliceCompare ) {
@@ -872,17 +870,13 @@ const void	*RB_DrawSurfs( const void *data ) {
 	backEnd.refdef = cmd->refdef;
 	backEnd.viewParms = cmd->viewParms;
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
 	AliceSceneStart();
-#elif defined(__EMSCRIPTEN__)
-	WebView();
 #endif
 	RB_RenderDrawSurfList( cmd->drawSurfs, cmd->numDrawSurfs );
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
 	AliceSceneDraw();
 	if ( aliceCompare ) AliceRasterView( ALICE_BOTH );
-#elif defined(__EMSCRIPTEN__)
-	WebResolve();
 #endif
 
 	return (const void *)(cmd + 1);

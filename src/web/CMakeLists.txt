@@ -42,7 +42,9 @@ file(GLOB engine CONFIGURE_DEPENDS ${src}/qcommon/*.cpp ${src}/qcommon/*.c
     ${src}/common/*.cpp ${src}/renderer/*.cpp ${src}/renderer/*.c)
 list(FILTER engine EXCLUDE REGEX "/snd_.*")
 add_executable(alice ${engine} ${src}/qcommon/snd_music.c ${src}/fgame/q_math.c
-    ${src}/fgame/q_mathsys.c platform.c audio.c raster.cpp scene.c rays.cpp)
+    ${src}/fgame/q_mathsys.c platform.c audio.c raster.cpp scene.c rays.cpp
+    ${src}/mac/scene.c ${src}/mac/geometry.cpp)
+set_property(TARGET alice PROPERTY CXX_STANDARD 17)
 add_dependencies(alice fgame cgame)
 target_include_directories(alice PRIVATE ${src}/mac)
 target_compile_options(alice PRIVATE -fPIC -fwasm-exceptions -sSUPPORT_LONGJMP=wasm)
@@ -63,6 +65,21 @@ foreach(module fgame cgame)
         $<TARGET_FILE:${module}> "${site}/${module}.wasm" VERBATIM)
 endforeach()
 
+# The material worker operates on a single local image at a time. Generate
+# the shared classification table using only the Python standard library.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_custom_command(OUTPUT "${site}/profiles.js"
+    COMMAND ${Python3_EXECUTABLE} "${src}/../tools/web-profiles.py" "${site}/profiles.js"
+    DEPENDS "${src}/../tools/web-profiles.py" "${src}/../tools/surface_profiles.py"
+            "${src}/../tools/relief_campaign.py" VERBATIM)
+add_custom_target(profiles DEPENDS "${site}/profiles.js")
+add_executable(intrinsic intrinsic.cpp)
+set_property(TARGET intrinsic PROPERTY CXX_STANDARD 17)
+set_target_properties(intrinsic PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${site}" SUFFIX ".js")
+target_link_options(intrinsic PRIVATE --no-entry -sMODULARIZE -sEXPORT_NAME=SurfaceBuilder
+    -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=64MB
+    -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8)
+
 # Use the engine's ZIP reader for the optional outer archive.
 add_executable(paks archives.c unzip_compat.c ${src}/qcommon/unzip.c)
 set_target_properties(paks PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${site}" SUFFIX ".js")
@@ -80,4 +97,4 @@ configure_file("${src}/../COPYING.txt" "${site}/COPYING.txt" COPYONLY)
 add_custom_target(site_index ALL
     COMMAND ${CMAKE_COMMAND} "-Dsite=${site}" "-Dsource_ref=${ALICE_SOURCE_REVISION}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/index.cmake"
-    DEPENDS paks alice VERBATIM)
+    DEPENDS paks alice profiles intrinsic VERBATIM)
