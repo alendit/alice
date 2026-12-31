@@ -9,7 +9,11 @@ int aliceCompare;
 static cvar_t *ultra;
 EMSCRIPTEN_KEEPALIVE int WebUltra(int value) {
     if (!ultra) ultra=ri.Cvar_Get("r_webUltra","1",CVAR_ARCHIVE);
-    if (value>=0 && value<=2) ri.Cvar_Set("r_webUltra",value==2?"2":value?"1":"0");
+    if (value>=0 && value<=2) {
+        const char *choice=value==2?"2":value?"1":"0";
+        ri.Cvar_Set("r_webUltra",choice);
+        ri.Cvar_Set("ui_webGraphics",choice); // F8 with the Video list open
+    }
     aliceCompare=ultra->integer==2;
     return aliceCompare?2:ultra->integer!=0;
 }

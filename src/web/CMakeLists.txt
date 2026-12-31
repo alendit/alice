@@ -36,6 +36,14 @@ set_property(TARGET module_check APPEND PROPERTY LINK_DEPENDS $<TARGET_FILE:fgam
 
 # Only build/web/site is served. Never copy a game folder into the site.
 set(site "${CMAKE_BINARY_DIR}/site")
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+# Adapt the port's Settings layout at build time, outside the served site.
+set(pc_menu "${src}/../paks/pak6_fixes/controls_pc_int.urc")
+set(web_menu "${CMAKE_BINARY_DIR}/controls_web.urc")
+add_custom_command(OUTPUT "${web_menu}"
+    COMMAND ${Python3_EXECUTABLE} "${src}/../tools/web-menu.py" "${pc_menu}" "${web_menu}"
+    DEPENDS "${src}/../tools/web-menu.py" "${pc_menu}" VERBATIM)
+add_custom_target(browser_menu DEPENDS "${web_menu}")
 # The real single-player engine is the main module. The side modules share
 # its heap and function table, but keep their C++ registries separate.
 file(GLOB engine CONFIGURE_DEPENDS ${src}/qcommon/*.cpp ${src}/qcommon/*.c
@@ -45,7 +53,7 @@ add_executable(alice ${engine} ${src}/qcommon/snd_music.c ${src}/fgame/q_math.c
     ${src}/fgame/q_mathsys.c platform.c audio.c raster.cpp scene.c rays.cpp
     ${src}/mac/scene.c ${src}/mac/geometry.cpp)
 set_property(TARGET alice PROPERTY CXX_STANDARD 17)
-add_dependencies(alice fgame cgame)
+add_dependencies(alice fgame cgame browser_menu)
 target_include_directories(alice PRIVATE ${src}/mac)
 target_compile_options(alice PRIVATE -fPIC -fwasm-exceptions -sSUPPORT_LONGJMP=wasm)
 set_target_properties(alice PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${site}" SUFFIX ".js")
@@ -53,13 +61,11 @@ target_link_options(alice PRIVATE -sMAIN_MODULE=2 -fwasm-exceptions -sSUPPORT_LO
     -sSTACK_SIZE=4MB -sINITIAL_MEMORY=192MB -sALLOW_MEMORY_GROWTH -sMODULARIZE
     -sEXPORT_NAME=AliceGame -sENVIRONMENT=worker -lidbfs.js
     --no-entry -sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8
-    # Use the PC layout that works with the original artwork, not the
-    # optional mod's five-category Settings menu. No game assets.
     "SHELL:--embed-file ${src}/../paks/pak6_fixes/default_pc.cfg@/game/base/default_pc.cfg"
-    "SHELL:--embed-file ${src}/../paks/pak6_fixes/controls_pc_int.urc@/game/base/controls_pc_int.urc"
+    "SHELL:--embed-file ${web_menu}@/game/base/controls_pc_int.urc"
     $<TARGET_FILE:fgame> $<TARGET_FILE:cgame>)
 set_property(TARGET alice APPEND PROPERTY LINK_DEPENDS $<TARGET_FILE:fgame> $<TARGET_FILE:cgame>
-    ${src}/../paks/pak6_fixes/default_pc.cfg ${src}/../paks/pak6_fixes/controls_pc_int.urc)
+    ${src}/../paks/pak6_fixes/default_pc.cfg "${web_menu}")
 foreach(module fgame cgame)
     add_custom_command(TARGET alice POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
         $<TARGET_FILE:${module}> "${site}/${module}.wasm" VERBATIM)
@@ -67,7 +73,6 @@ endforeach()
 
 # The material worker operates on a single local image at a time. Generate
 # the shared classification table using only the Python standard library.
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_custom_command(OUTPUT "${site}/profiles.js"
     COMMAND ${Python3_EXECUTABLE} "${src}/../tools/web-profiles.py" "${site}/profiles.js"
     DEPENDS "${src}/../tools/web-profiles.py" "${src}/../tools/surface_profiles.py"

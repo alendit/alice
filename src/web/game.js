@@ -119,7 +119,15 @@ function syncGraphics(value=-1) {
   game.gpu.compare(graphics===2);
   postMessage({graphics});
 }
-async function boot({source,canvas,graphics:initial}) {
+let resolution,displayMode;
+function syncResolution(value=-2) {
+  // -2 reads the current choice, -1 selects Auto, 0..3 select a fixed size.
+  const selected=game._WebResolution(value,displayMode);
+  if (selected===resolution) return;
+  resolution=selected;
+  postMessage({resolution});
+}
+async function boot({source,canvas,graphics:initial,resolution:choice}) {
   const files=source instanceof Map?source:await unpack(source);
   progress('Starting Alice…');
   const gpu=await createGPU(canvas,revision,fail);
@@ -128,7 +136,7 @@ async function boot({source,canvas,graphics:initial}) {
     mix:(values,pause)=>postMessage({sound:'mix',values:values.slice(),pause})});
   mount(game.FS,files);
   await profile();
-  game._WebStart();syncGraphics(initial);started=true;
+  game._WebStart(choice,displayMode);syncGraphics(initial);syncResolution();started=true;
   if (!active) game._WebFocus(0);
   let pending=0;
   function frame() {
@@ -137,7 +145,7 @@ async function boot({source,canvas,graphics:initial}) {
       if (active && pending<2) {
         const state=game._WebFrame();
         if (state<0) return quit();
-        syncGraphics(); // Include changes made in the game console.
+        syncGraphics();syncResolution(); // Include Settings and console changes.
         if (state!==previous) {postMessage({state});previous=state;}
         const sample=gpu.timing();
         pending++;gpu.drain().then(()=>{pending--;sample?.(game._WebPace);}).catch(fail);
@@ -148,10 +156,12 @@ async function boot({source,canvas,graphics:initial}) {
   requestAnimationFrame(frame);
 }
 self.onmessage=({data})=>{
+  if (data.displayMode!==undefined) displayMode=data.displayMode;
   if (data.canvas) {boot(data).catch(fail);return;}
   if (data.active!==undefined) {active=data.active;if(started) game._WebFocus(+active);return;}
   if (!started || failed || shutdown) return;
   if (data.graphics!==undefined) syncGraphics(data.graphics);
+  else if (data.resolution!==undefined || data.displayMode!==undefined) syncResolution(data.resolution);
   else if (data.quit) quit(!!data.forget);
   else if (data.ended) game._WebEnded(...data.ended);
   else if (data.input) game._WebInput(...data.input);

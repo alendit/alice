@@ -160,8 +160,14 @@ sysEvent_t Sys_GetEvent(void) {
     }
     return (sysEvent_t){.evTime=Sys_Milliseconds()};
 }
+// Keep -1 (Auto) in the profile and menu. Resolve it only at the point
+// where the renderer needs a real size, including after a display change.
+static int displayMode=1;
+static int effectiveMode(int mode) {
+    return mode>=0 && mode<g_NumValidRes ? mode : displayMode;
+}
 qboolean GLimp_ChangeMode(int mode) {
-    if (mode<0 || mode>=g_NumValidRes) mode=1;
+    mode=effectiveMode(mode);
     glConfig.vidWidth=g_ValidResolutions[mode].width;
     glConfig.vidHeight=g_ValidResolutions[mode].height;
     glConfig.windowAspect=(float)glConfig.vidWidth/glConfig.vidHeight;
@@ -222,14 +228,44 @@ void Sys_SaveMemoryFile(const char *name,const void *buf,int n) {
     fclose(f);
 }
 void Sys_SaveConfigFile(const void *p,int n) { Sys_SaveMemoryFile("config.cfg",p,n); }
-EMSCRIPTEN_KEEPALIVE void WebStart(void) {
+// The PC menu normally latches r_mode for a full vid_restart. Stage both
+// lists instead so Cancel never reloads a level or changes the live view.
+static void videoMenu(void) {
+    if (Cmd_Argc()==1) {
+        Cvar_SetValue("ui_webGraphics",WebUltra(-1));
+        Cvar_SetValue("ui_webResolution",r_mode->integer);
+    } else if (!strcmp(Cmd_Argv(1),"apply")) {
+        WebUltra(Cvar_VariableIntegerValue("ui_webGraphics"));
+        Cvar_SetValue("r_mode",Cvar_VariableIntegerValue("ui_webResolution"));
+    }
+}
+extern qboolean CL_SetVidMode(int mode);
+EMSCRIPTEN_KEEPALIVE int WebResolution(int choice,int display) {
+    if (display>=0 && display<g_NumValidRes) displayMode=display;
+    if (choice>=-1 && choice<g_NumValidRes) {
+        Cvar_SetValue("r_mode",choice);
+        Cvar_SetValue("ui_webResolution",choice);
+    }
+    // Run between frames, not while the UI is handling an Apply click.
+    // CL_SetVidMode also refreshes cgame, HUD and menu coordinate systems.
+    int mode=effectiveMode(r_mode->integer);
+    resolution_t target=g_ValidResolutions[mode];
+    if (glConfig.vidWidth!=target.width || glConfig.vidHeight!=target.height) CL_SetVidMode(mode);
+    return r_mode->integer==mode ? mode : -1;
+}
+EMSCRIPTEN_KEEPALIVE void WebStart(int choice,int display) {
     setvbuf(stdout,NULL,_IONBF,0);
     Sys_Mkdir("/profile/" SAVEGAME_DIRECTORY);
     // Match --ultra. r_webUltra controls whether the replacement runs; the
     // base filesystem remains stock, including while comparing the two views.
-    char cmd[]="+set ui_console 1 +set r_metal 10 +set r_ptGeometry ultra "
-               "+set r_ptLighting wonderland +set r_ptRelief traced +set r_ptLocalColor 100 +set r_ptPortrait 100";
+    if (display>=0 && display<g_NumValidRes) displayMode=display;
+    char cmd[256];
+    snprintf(cmd,sizeof(cmd),"+set ui_console 1 +set r_metal 10 +set r_ptGeometry ultra "
+             "+set r_ptLighting wonderland +set r_ptRelief traced +set r_ptLocalColor 100 "
+             "+set r_ptPortrait 100 +set r_mode %d",choice);
     Com_Init(cmd);
+    r_mode->flags &= ~CVAR_LATCH;
+    Cmd_AddCommand("web_video",videoMenu);
     S_Init(qtrue);
 }
 EMSCRIPTEN_KEEPALIVE int WebFrame(void) {

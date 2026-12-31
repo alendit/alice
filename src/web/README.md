@@ -21,9 +21,21 @@ installation data. Choose either:
 * **Choose ZIP file**: select a trusted, unencrypted ZIP containing
   that installation. It can include enclosing folders. No manual extraction.
 
-Once the location appears, choose **Graphics** and click **Play**. Neither
-selecting files nor returning to the page starts the game. Change graphics
-later in **Options** at the bottom right of the title or pause menu.
+Once the location appears, click **Play**. Neither selecting files nor
+returning to the page starts the game. You can choose **Graphics** and
+**Resolution** before starting or change them in **Settings → Video** in the
+main or pause menu. Use the arrows, then **Apply**. The game keeps running
+at your new settings without restarting the level. **Cancel** discards your
+changes. The launcher and the **Options** shortcut at the bottom right stay
+in sync.
+
+**Resolution** defaults to **Auto**. It picks the largest supported 16:9 size
+that fits the display in physical pixels, up to 1920 × 1080. It follows the
+display, not the size of the browser window. You can also pick 960 × 540,
+1280 × 720, 1600 × 900 or 1920 × 1080. Try 1280 × 720 for smoother play on
+slower GPUs. In Side-by-Side, the resolution applies to each view.
+
+**Graphics**:
 
 * **Original** — the game's textures and stage lighting, rendered with WebGPU.
 * **Enhanced** (default) — the browser Ultra renderer, with reconstructed
@@ -39,10 +51,12 @@ Use **Options → Fullscreen** or **Alt+Enter**. Press **Space** to skip a video
 or cutscene without leaving fullscreen. The prompt fades after a few seconds,
 but Space still works. Release it and press again to jump once play resumes.
 
-In the world, click once to capture the mouse; that click does not fire.
-Use **Esc** to release it and open the menu. Your browser can also exit
-fullscreen on Escape. If mouse capture is blocked, try clicking again or drag
-to look. Leaving the tab suspends game time and audio.
+Skipping with **Space** captures the mouse. If you already have mouse control,
+it stays captured through cutscenes. If you see the cursor in the world, click
+once to capture it; that click does not fire. **Esc** releases the mouse and
+opens the menu. Your browser can also exit fullscreen on Escape. If capture is
+blocked, try clicking again or drag to look. Leaving the tab suspends game time
+and audio.
 
 | Action | Default |
 | --- | --- |
@@ -71,8 +85,8 @@ the menu. Keyboard and mouse are the primary desktop controls.
 * Open the same address (including the port) in the same Chrome profile.
   With the File System Access API, the site remembers a **read-only handle**
   to the folder or archive you selected. Quitting the game keeps the choice.
-  On your next visit you’ll see your selected location, **Graphics** and
-  **Play** instead of the file picker. If Chrome needs permission again, it
+  On your next visit you’ll see your selected location, graphics settings
+  and **Play** instead of the file picker. If Chrome needs permission again, it
   will ask when you click **Play**. Choose **Allow on every visit** if offered.
   **Change files** removes the saved choice, not your progress. Keep the
   originals in place. Browsers offering only the plain file-input fallback
@@ -118,10 +132,11 @@ The module check validates the ABI, not gameplay. `site-check.cjs` checks
 that the upload directory contains exactly the expected runtime files,
 license and page. `game-check.cjs` serves those files at a project subpath
 with only allowlisted GETs, supplies a real local handle and uses a simulated
-standard gamepad at the title. It verifies the Play step, visits the game’s
-Settings and Controls menus, starts a game, skips both the video and the
-scripted intro with Space in fullscreen, checks graphics switching, pointer
-lock, audio, movement and quicksave/quickload, then refreshes without a picker,
+standard gamepad at the title. It verifies the Play step, Auto resolution,
+Apply and Cancel in the game’s Video menu and a live resize while paused.
+It visits Controls, starts a game, skips both the video and the scripted intro
+with Space in fullscreen, checks mouse capture without a click, graphics
+switching, audio, movement and quicksave/quickload, then refreshes without a picker,
 clicks Play again and loads an autosave through the original UI.
 With a folder it also switches to two other campaign maps in the same worker.
 It does not certify every level, a physical controller, or a full playthrough.

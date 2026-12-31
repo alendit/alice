@@ -9,30 +9,52 @@ const keys=find('#keys'),options=find('#options'),skip=find('#skip'),hint=find('
 const sound=soundOutput();
 let canvas=find('canvas'), worker,selection=0,running=false,mode='',state=0,locked=false,focused=true;
 let selected=null,storageWarning='';
-const graphics=find('#graphics'),gameGraphics=find('#gameGraphics');
-gameGraphics.replaceChildren(...Array.from(graphics.options,o=>o.cloneNode(true)));
-// Index matches r_webUltra. Store the stable name, not a file handle or a
-// second copy of the player's profile. Storage is optional for both pickers.
-function showGraphics(index,remember=true) {
-  const option=graphics.options[index];
-  if (!option) return;
-  graphics.selectedIndex=gameGraphics.selectedIndex=index;
-  find('#graphicsInfo').textContent=option.dataset.info;
-  if (remember) {
-    try {localStorage.setItem('alice.graphics',option.value);} catch {}
+// The launcher and the in-game shortcut share the same preference. The
+// engine also reports changes from the original Settings menu and console.
+function preference(id,shortcut,onChange) {
+  const select=find('#'+id),key='alice.'+id;
+  shortcut.replaceChildren(...Array.from(select.options,o=>o.cloneNode(true)));
+  function show(index,remember=true) {
+    const option=select.options[index];
+    if (!option) return;
+    select.selectedIndex=shortcut.selectedIndex=index;
+    if (option.dataset.info) find('#'+id+'Info').textContent=option.dataset.info;
+    if (remember) {
+      try {localStorage.setItem(key,option.value);} catch {}
+    }
   }
+  try {
+    const saved=localStorage.getItem(key);
+    if (Array.from(select.options).some(o=>o.value===saved)) select.value=saved;
+  } catch {}
+  show(select.selectedIndex,false);
+  select.onchange=()=>show(select.selectedIndex);
+  shortcut.onchange=()=>onChange(shortcut.selectedIndex);
+  return {select,show};
 }
-try {
-  const savedMode=localStorage.getItem('alice.graphics');
-  if (Array.from(graphics.options).some(o=>o.value===savedMode)) graphics.value=savedMode;
-} catch {}
-showGraphics(graphics.selectedIndex,false);
-graphics.onchange=()=>showGraphics(graphics.selectedIndex);
+const {select:graphics,show:showGraphics}=preference('graphics',find('#gameGraphics'),chooseGraphics);
 function chooseGraphics(index) {
   worker?.postMessage({graphics:index});
   if (!keys.open) canvas.focus();
 }
-gameGraphics.onchange=()=>chooseGraphics(gameGraphics.selectedIndex);
+// Mode -1 is Auto. Modes 0..3 follow g_ValidResolutions in platform.c.
+const gameResolution=find('#gameResolution');
+const {select:resolution,show:showResolution}=preference('resolution',gameResolution,
+  index=>worker?.postMessage({resolution:index-1}));
+let displayMode;
+function measureDisplay() {
+  // Use physical display pixels, not the current tab size. Going fullscreen
+  // shouldn't need a different set of render targets on the same display.
+  const height=Math.round(Math.min(screen.height,screen.width*9/16)*devicePixelRatio);
+  const index=Math.max(1,Array.from(resolution.options).findLastIndex(o=>Number(o.value)<=height));
+  if (displayMode===index-1) return;
+  displayMode=index-1;
+  resolution.options[0].textContent=gameResolution.options[0].textContent=`Auto · ${resolution.options[index].value}p`;
+  worker?.postMessage({displayMode});
+}
+measureDisplay();
+addEventListener('resize',measureDisplay);
+screen.addEventListener('change',measureDisplay);
 // Keep the original key so previous directory grants still work. Save only
 // a handle, never a File or game bytes; null explicitly forgets the choice.
 async function saved(handle) {
@@ -90,7 +112,9 @@ function updateMode(next) {
   state=next;
   mode=state&2?'console':state&1?'menu':state&64?'movie':state&8?'cutscene':state&4?'play':'loading';
   canvas.dataset.mode=mode;
-  if (mode!=='play' && document.pointerLockElement) document.exitPointerLock();
+  // Loading and playback belong to the game, not to the mouse-driven UI.
+  // Releasing here would require another gesture when the scene ends.
+  if ((mode==='menu' || mode==='console' || !focused) && document.pointerLockElement) document.exitPointerLock();
   const title=!!(state&32) && mode==='menu';
   options.hidden=mode!=='menu' || locked;
   skip.hidden=!canSkip();
@@ -105,7 +129,8 @@ function start(source) {
   try {
     const surface=canvas.transferControlToOffscreen();
     job=worker=new Worker('game.js'+revision);
-    job.postMessage({source,canvas:surface,graphics:graphics.selectedIndex},[surface]);
+    job.postMessage({source,canvas:surface,graphics:graphics.selectedIndex,
+      resolution:resolution.selectedIndex-1,displayMode},[surface]);
   } catch {return showChoices('Open the game in a current desktop Chrome browser on HTTPS or localhost.');}
   job.onerror=e=>{if(worker===job) showChoices(e.message||'The game stopped. Choose your files again.');};
   job.onmessage=({data})=>{
@@ -116,6 +141,7 @@ function start(source) {
       showGraphics(data.graphics);
       canvas.dataset.graphics=graphics.value;
     }
+    if (data.resolution!==undefined) showResolution(data.resolution+1);
     if (data.paired!==undefined) screenArea.classList.toggle('paired',data.paired);
     if (data.error) return showChoices(data.error);
     if (data.quit) return data.forget?forgetFiles():cancelLoad();
@@ -270,13 +296,19 @@ function setFocus(on) {
   focused=on && !keys.open;
   sound.focus(focused);
   if (running) worker.postMessage({active:focused});
-  if (!focused) {dragging=false;down.clear();padKeys=[];axes=[];}
+  if (!focused) {
+    if (document.pointerLockElement===canvas) document.exitPointerLock();
+    dragging=false;down.clear();padKeys=[];axes=[];
+  }
 }
 addEventListener('blur',()=>setFocus(false));
 addEventListener('focus',()=>setFocus(true));
 document.addEventListener('visibilitychange',()=>setFocus(!document.hidden));
+function closeOptions() {
+  keys.close();canvas.focus();setFocus(!document.hidden);
+}
 async function fullscreen() {
-  keys.close();canvas.focus();setFocus(true);sound.unlock();
+  closeOptions();sound.unlock();
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
     else await screenArea.requestFullscreen({navigationUI:'hide'});
@@ -290,7 +322,14 @@ find('#switch').onclick=()=>{
   worker?.postMessage({quit:true,forget:true});
 };
 options.onclick=()=>{keys.showModal();setFocus(false);};
-keys.onclose=()=>{if (running && !focused) {canvas.focus();setFocus(!document.hidden);}};
+// Chrome can dispatch another click before the dialog's queued close event.
+// Resume the worker synchronously on Back; handle native Escape as well.
+keys.onsubmit=e=>{e.preventDefault();closeOptions();};
+keys.onclose=()=>{if (running && !focused) closeOptions();};
+function captureMouse() {
+  if (locked || document.pointerLockElement || !focused) return;
+  try {canvas.requestPointerLock()?.catch(()=>{});} catch {document.onpointerlockerror();}
+}
 const down=new Map();
 function keyboard(e) {
   const press=e.type==='keydown';
@@ -312,6 +351,9 @@ function keyboard(e) {
     else if (!e.repeat && focused) {
       down.set(e.code,0);
       sound.unlock();
+      // Space is a real user gesture. By the time the worker reports play,
+      // the browser may no longer allow a pointer lock request.
+      captureMouse();
       input(6,state&(8|64));
     }
     return;
@@ -341,7 +383,7 @@ screenArea.onmousedown=e=>{
   if (mode==='play' && !locked) {
     // Never fire a weapon on the click that captures the mouse.
     dragging=true;
-    try {canvas.requestPointerLock()?.catch(()=>{});} catch {document.onpointerlockerror();}
+    captureMouse();
     return;
   }
   if (state&16) absolute(e);
@@ -354,12 +396,12 @@ addEventListener('mouseup',e=>{
 });
 screenArea.onmousemove=e=>{
   if (!running || keys.open || !focused) return;
-  if (locked || dragging) input(3,e.movementX,e.movementY);
+  if (mode==='play' && (locked || dragging)) input(3,e.movementX,e.movementY);
   else if (e.target===canvas && (state&16)) absolute(e);
 };
 screenArea.oncontextmenu=e=>e.preventDefault();
 screenArea.addEventListener('wheel',e=>{
-  if (keys.open || !running || e.target===gameGraphics) return;
+  if (keys.open || !running) return;
   e.preventDefault();if(e.deltaY)tap(e.deltaY<0?184:183);
 },{passive:false});
 document.onpointerlockchange=()=>{
@@ -371,7 +413,10 @@ document.onpointerlockchange=()=>{
   }
   updateMode(state);
 };
-document.onpointerlockerror=()=>{hint.hidden=false;hint.textContent='Mouse capture blocked. Click again to retry, or drag to look.';};
+document.onpointerlockerror=()=>{
+  if (mode!=='play' || locked) return;
+  hint.hidden=false;hint.textContent='Mouse capture blocked. Click again to retry, or drag to look.';
+};
 // W3C standard layout -> original JOY binds. Remember the binding selected
 // on press: a menu appearing should not swallow a trigger or stick release.
 let padKeys=[],axes=[];

@@ -66,14 +66,14 @@
     #resume {width:min(100%,16rem);font-size:1.1rem;font-weight:650;background:#ebc88d;color:#181308;border-color:#ebc88d}
     #resume:hover {background:#ffe0ac}
     @media (max-width:460px) {.location {flex-wrap:wrap;gap:.6rem} .location svg {display:none}}
-    .graphics {display:flex;align-items:center;text-align:left;gap:1rem;margin:1.65rem auto 0;
+    .graphics {display:grid;grid-template-columns:auto 1fr auto;align-items:center;text-align:left;gap:1rem;margin:1.65rem auto 0;
       padding:.95rem 1.15rem;border:1px solid #b99c6b59;border-radius:10px;
       background:linear-gradient(110deg,#ac874e13,transparent 58%),#121a20e6}
     .graphics label {font-size:1.04rem;font-weight:600;cursor:pointer}
     .graphics p {font-size:.9rem;margin-top:.12rem;text-wrap:pretty}
     select {color-scheme:dark;font:inherit;cursor:pointer;color:#f6dfb4;background:#0e151b;
       border:1px solid #957c55;border-radius:7px;padding:.55rem .85rem}
-    .graphics select {min-width:11.5rem;margin-left:auto;font-weight:550}
+    .graphics select {min-width:11.5rem;width:100%;font-weight:550}
     select:hover,select:open {border-color:#ebc88d;background:#1a2228}
     select:focus-visible {outline:2px solid #ebc88d;outline-offset:3px}
     .settings {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:.7rem}
@@ -83,10 +83,12 @@
     #keys form button:last-child {color:#ebc88d;border-color:#957c55}
     @media (max-height:820px) {
       #keys {width:min(94vw,34rem);padding:1.1rem;line-height:1.35}
-      #keys h2 {margin-bottom:.75rem}
-      #keys h3 {margin-top:1rem}
-      #keys dl {gap:.24em;margin:.5rem 0}
-      #keys p {margin:.8rem 0}
+      #keys h2 {margin-bottom:.6rem}
+      #keys h3 {margin-top:.7rem}
+      #keys dl {gap:.15em;margin:.4rem 0}
+      #keys p {margin:.6rem 0}
+      #keys .settings {gap:.5rem}
+      #keys button,#keys select {padding-block:.42rem}
     }
     @media (max-width:460px) {#keys {padding:1rem} #keys button {padding:.6rem} .settings {grid-template-columns:1fr}}
     @supports (appearance:base-select) {
@@ -111,8 +113,8 @@
       text-transform:uppercase;text-shadow:0 1px 4px #000}
     @media (min-aspect-ratio:3/1) {#pair span {top:.4rem;padding:.2rem .6rem;border-radius:.3rem;background:#110e11bb}}
     @media (max-width:540px) {
-      .graphics {display:grid;grid-template-columns:auto 1fr;gap:.65rem .8rem;margin-top:1.25rem;padding:1rem}
-      .graphics select {grid-column:1/-1;width:100%}
+      .graphics {grid-template-columns:auto 1fr;gap:.65rem .8rem;margin-top:1.25rem;padding:1rem}
+      .graphics select {grid-column:1/-1;min-width:0}
     }
     @media (max-width:620px) {
       .options {grid-template-columns:1fr;gap:.75rem}
@@ -139,6 +141,18 @@
           <option value="original" data-info="Original game textures and lighting.">Original</option>
           <option value="enhanced" data-info="4× textures, ray-traced lighting and reflections." selected>Enhanced</option>
           <option value="side-by-side" data-info="Original on the left, Enhanced on the right.">Side-by-Side</option>
+        </select>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 12V8h4m4 8h4v-4"/></svg>
+        <div>
+          <label for="resolution">Resolution</label>
+          <p id="resolutionInfo">Auto fits your display, up to 1080p.</p>
+        </div>
+        <select id="resolution" aria-describedby="resolutionInfo">
+          <option value="auto" selected>Auto</option>
+          <option value="540">960 × 540</option>
+          <option value="720">1280 × 720</option>
+          <option value="900">1600 × 900</option>
+          <option value="1080">1920 × 1080</option>
         </select>
       </div>
       <div id="selected" hidden>
@@ -183,11 +197,13 @@
       <div class="settings">
         <label for="gameGraphics">Graphics</label>
         <select id="gameGraphics"></select>
+        <label for="gameResolution">Resolution</label>
+        <select id="gameResolution"></select>
         <button id="full">Fullscreen</button><button id="mute">Mute</button>
       </div>
       <h3>Controls</h3>
       <dl>
-        <dt>Move</dt><dd>W A S D</dd><dt>Look</dt><dd>Click game, then mouse</dd>
+        <dt>Move</dt><dd>W A S D</dd><dt>Look</dt><dd>Mouse</dd>
         <dt>Jump / crouch</dt><dd>Space / F</dd><dt>Use</dt><dd>Enter</dd>
         <dt>Attack / alternate</dt><dd>Left / right click</dd><dt>Change weapon</dt><dd>Wheel or 1–9, 0</dd>
         <dt>Cheshire Cat</dt><dd>C</dd><dt>Quicksave / load</dt><dd>F4 / F1</dd>

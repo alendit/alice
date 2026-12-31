@@ -13,8 +13,8 @@ This is an unofficial port of [Wemino’s reconstructed engine](https://github.c
 Use current desktop Chrome with hardware acceleration and WebGPU. No installation or sign-in is needed. Prefer to host it yourself? [Download a build and run it locally](docs/hosting.md#local-preview).
 
 1. Select the game folder, or its `base` folder with six `.pk3` files and an `INT` folder. A ZIP containing the installation also works, but a folder opens faster and uses less memory.
-2. Choose **Original**, **Enhanced** or **Side-by-Side**, then click **Play**. Choosing files or reloading the page never starts the game.
-3. Press **Enter** at the title, choose **New Game**, then click in the world to capture the mouse.
+2. Choose **Original**, **Enhanced** or **Side-by-Side**, then click **Play**. **Auto** picks a resolution for your display, up to 1920 × 1080. Choosing files or reloading the page never starts the game.
+3. Press **Enter** at the title, then choose **New Game**. Skipping with **Space** captures the mouse. If you see the cursor during play, click once to look around.
 
 | While playing | Shortcut |
 | --- | --- |
@@ -26,7 +26,7 @@ Use current desktop Chrome with hardware acceleration and WebGPU. No installatio
 | Original ↔ Enhanced | F8 |
 | Side-by-Side ↔ Enhanced | Shift+F8 |
 
-**Options** in the title or pause menu holds graphics, fullscreen, audio and file settings. **Esc** releases the mouse and may also exit fullscreen.
+Use **Settings → Video → Apply** to change graphics or resolution without restarting. The launcher remembers your choices. **Options** at the bottom right has quick access to both, fullscreen, mute and file selection. **Esc** releases the mouse and may also exit fullscreen.
 
 ### What stays on your computer?
 
