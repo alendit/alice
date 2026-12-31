@@ -179,14 +179,27 @@ fn visibility(s:Surface,t:Tri,l:Source,jitter:bool)->vec3f {
   return h.trans*start.w*fogAlong(start.xyz,d,limit).w;
 }
 struct Energy {d:vec3f,s:vec3f};
+// Keep high-contrast map shadows out of the diffuse path denoiser. This
+// is a partition of energy, not a light cutoff: the path estimator still
+// receives the complement, including the entire contribution of dim lights.
+// Use the geometric normal so normal-map detail cannot switch methods.
+fn anchoredShare(s:Surface,l:Source)->f32 {
+  let incident=peak(l.flux)*saturate(dot(s.ng,l.wi))/PI;
+  return smoothstep(.22,.55,incident);
+}
+fn pathSource(s:Surface,t:Tri,key:u32,anchored:bool)->Source {
+  var l=sourceAt(s,t,key);
+  if (anchored && (key<cam.counts.z || key==SUN)) {l.flux*=1.-anchoredShare(s,l);}
+  return l;
+}
 // Complete light proposal per receiver. Draw the primary from a stratified
 // CDF, not a random neighbouring surface's list. Dynamic slots are unbounded
 // by the eight static BSP candidates. Only the chosen source needs a shadow.
-fn direct(s:Surface,t:Tri,x:f32,full:bool,track:bool)->Energy {
+fn direct(s:Surface,t:Tri,x:f32,full:bool,track:bool,anchored:bool)->Energy {
   var sum=0.;var mass:array<f32,9>;var result=Energy();
   for (var i=0u;i<9u+cam.counts.w;i++) {
     let key=slot(t,i);if (key==MISS) {continue;}
-    let l=sourceAt(s,t,key);
+    let l=pathSource(s,t,key,anchored);
     if (dot(l.wi,s.n)<=0. || peak(abs(l.flux))<=.0001) {continue;}
     let b=sourceResponse(s,t,l);let m=energy(abs(l.flux)*(b.d+b.s));
     if (full) {
@@ -200,7 +213,7 @@ fn direct(s:Surface,t:Tri,x:f32,full:bool,track:bool)->Energy {
   for (var i=0u;i<9u+cam.counts.w;i++) {
     if (i<9u && at>=mass[i]) {at-=mass[i];continue;}
     let key=slot(t,i);if (key==MISS) {continue;}
-    let l=sourceAt(s,t,key);let b=sourceResponse(s,t,l);
+    let l=pathSource(s,t,key,anchored);let b=sourceResponse(s,t,l);
     let m=energy(abs(l.flux)*(b.d+b.s));
     if (at>=m || m<=0.) {at-=m;continue;}
     let flux=l.flux*visibility(s,t,l,true)*(sum/m);

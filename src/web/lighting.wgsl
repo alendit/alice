@@ -186,7 +186,10 @@ fn walk(initial:Surface,xi:vec3f,lightPhase:f32,old:vec3f,exposed:bool)->Energy 
       if (first && reflectRay) {betaS=betaD;betaD=vec3f(0);}
     } else {
       let full=(first && exposed) || (depth==1u && sheet);
-      let lit=direct(s,t,select(rand(),lightPhase,first),full,first && !mirror);let area=directArea(s,t,last);
+      // Only the first opaque map hit has a matching receiver-space pass.
+      let anchored=first && s.id<=cam.world.x;
+      let lit=direct(s,t,select(rand(),lightPhase,first),full,first && !mirror,anchored);
+      let area=directArea(s,t,last);
       var diffuse=lit.d+area.d;var spec=lit.s+area.s;
       if (last) {
         let floorRGB=mix(vec3f(energy(cam.floorLight.rgb)),cam.floorLight.rgb,.65)*cam.sun.w;

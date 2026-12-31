@@ -32,10 +32,11 @@ async function createUltra(device,format,revision,images) {
   const overlay=(entryPoint,vertex,topology,buffers=[])=>render(glass,entryPoint,[{format:hdr,blend}],vertex,
     {vertex:{module:glass,entryPoint:vertex,buffers},primitive:{topology},
      depthStencil:{format:zFormat,depthWriteEnabled:false,depthCompare:'less-equal'}});
-  const [stem,hidden,reconstruct,cameraPass,rankLights,measure,integrate,scatter,prefilter,repair,resolve,extract,shrink,lens,motes,panesPass]=
+  const [stem,hidden,reconstruct,cameraPass,rankLights,measure,integrate,scatter,illuminate,prefilter,repair,resolve,extract,shrink,lens,motes,panesPass]=
     await Promise.all([compute(sr,'stem'),Promise.all([0,1,2,3,4,5].map(layer=>compute(sr,'hidden',{layer}))),compute(sr,'reconstruct'),
       render(primary,'primary',[hdr,guide,hdr],'vertex',{depthStencil:{format:zFormat,depthWriteEnabled:true,depthCompare:'less'}}),
-      compute(rt,'rankLights'),compute(rt,'measure'),compute(rt,'integrate'),compute(rt,'scatterAir'),render(post,'prefilter',[hdr,hdr]),render(post,'repair',[hdr,hdr]),
+      compute(rt,'rankLights'),compute(rt,'measure'),compute(rt,'integrate'),compute(rt,'scatterAir'),
+      render(post,'illuminate',[hdr,hdr,hdr,hdr]),render(post,'prefilter',[hdr,hdr]),render(post,'repair',[hdr,hdr]),
       render(post,'resolve',[hdr,guide]),render(glass,'extract'),render(glass,'shrink'),render(glass,'develop',[format]),
       overlay('glow','mote','triangle-strip'),overlay('glass','pane','triangle-list',[{arrayStride:24,attributes:[
         {shaderLocation:0,offset:0,format:'float32x3'},{shaderLocation:1,offset:12,format:'uint32'},{shaderLocation:2,offset:16,format:'float32x2'}]}])]);
@@ -372,7 +373,7 @@ async function createUltra(device,format,revision,images) {
       g.seen=tick;pass.setBindGroup(1,g.group);pass.drawIndexed(b.count,1,b.first);
     }
   }
-  let g=[],history=[],displayHistory=[],scratchD,filtered,air,bright,filmView,spare,width,height,rw,rh;
+  let g=[],history=[],displayHistory=[],scratchD,filtered,directLight,air,bright,filmView,spare,width,height,rw,rh;
   const targets=[],rays=[];
   let stamp=0,lastDone=0,level=16,activeLevel=0,settled=0;
   // Use the frame loop's existing fence. Subtract time queued behind the
@@ -409,6 +410,8 @@ async function createUltra(device,format,revision,images) {
     const last=history[0];
     history=[0,1].map(()=>[hdr,hdr,guide,hdr].map(plane));
     scratchD=pair();filtered=pair();air=plane(hdr);
+    // Four diffuse corners per channel plus specular, at ray density only.
+    directLight=[...pair(),...pair()];
     return {last,retired};
   }
   function finish(color,depth,heap,vp,pp,ep,time,fog,portal,clouds,cloudHeight,reuse) {
@@ -443,10 +446,11 @@ async function createUltra(device,format,revision,images) {
       15:last[2],16:last[3],17:d,18:s,19:h,20:m},rw,rh);
     dispatch(encoder,scatter,{...scene(0,1,3,4),11:g[0],21:air},rw,rh);
     const common={...scene(1),13:d,14:s,15:h};
+    draw(encoder,illuminate,{...scene(0,1,3,4,5),11:g[0],12:g[1],15:h},...directLight);
     draw(encoder,prefilter,{...common,16:m},...scratchD);
-    draw(encoder,repair,{...common,17:scratchD[0],18:scratchD[1]},...filtered);
+    draw(encoder,repair,{...common,17:scratchD[0],18:scratchD[1],25:directLight[3]},...filtered);
     draw(encoder,resolve,{...scene(0,1,2,3,4,5,10),11:g[0],12:g[1],15:h,17:filtered[0],18:filtered[1],19:g[2],
-      20:displayHistory[0],21:color.createView()},filmView,displayHistory[1]);
+      20:displayHistory[0],21:color.createView(),22:directLight[0],23:directLight[1],24:directLight[2]},filmView,displayHistory[1]);
     if (paneCount || ints[64]) {
       const fx=encoder.beginRenderPass({colorAttachments:[{view:filmView,loadOp:'load',storeOp:'store'}],
         depthStencilAttachment:{view:depthView,depthReadOnly:true,stencilReadOnly:true}});
